@@ -1,0 +1,21 @@
+{
+  "name": "growise-shop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "GROWISE SHOP — vitrine pública das lojas do GROWISE CONTROL (modelo MODERN)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "build:local": "node scripts/build-local.mjs"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.0"
+  }
+}

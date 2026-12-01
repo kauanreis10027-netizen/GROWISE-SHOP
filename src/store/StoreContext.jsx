@@ -1,0 +1,45 @@
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { dataSource, IntegrationPendingError } from '../data/index.js';
+
+const StoreContext = createContext(null);
+
+export function StoreProvider({ slug, children }) {
+  const [state, setState] = useState({ status: 'loading' });
+
+  useEffect(() => {
+    let alive = true;
+    setState({ status: 'loading' });
+    dataSource.getStorefront(slug)
+      .then((data) => {
+        if (!alive) return;
+        if (!data) setState({ status: 'notfound' });
+        else setState({ status: 'ready', ...data });
+      })
+      .catch((err) => {
+        if (!alive) return;
+        setState({ status: err instanceof IntegrationPendingError ? 'pending' : 'error', error: err.message });
+      });
+    return () => { alive = false; };
+  }, [slug]);
+
+  const value = useMemo(() => {
+    const base = `/${slug}`;
+    const byId = new Map((state.products || []).map((p) => [p.id, p]));
+    return {
+      ...state,
+      slug,
+      base,
+      path: (sub = '') => (sub ? `${base}/${sub.replace(/^\/+/, '')}` : base),
+      productById: (id) => byId.get(id) || null,
+      source: dataSource,
+    };
+  }, [state, slug]);
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+export function useStore() {
+  const ctx = useContext(StoreContext);
+  if (!ctx) throw new Error('useStore fora do StoreProvider');
+  return ctx;
+}

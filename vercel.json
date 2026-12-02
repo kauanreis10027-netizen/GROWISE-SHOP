@@ -5,9 +5,16 @@
       "source": "/(.*)",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "X-Frame-Options", "value": "DENY" }
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
       ]
+    },
+    {
+      "source": "/((?!__preview).*)",
+      "headers": [{ "key": "X-Frame-Options", "value": "DENY" }]
+    },
+    {
+      "source": "/__preview(.*)",
+      "headers": [{ "key": "Content-Security-Policy", "value": "frame-ancestors https://controle-growise.vercel.app https://*.vercel.app http://localhost:* http://127.0.0.1:*" }]
     }
   ]
 }

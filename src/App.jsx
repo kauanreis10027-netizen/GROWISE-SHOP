@@ -3,6 +3,7 @@ import { StoreProvider, useStore } from './store/StoreContext.jsx';
 import { CartProvider } from './cart/CartContext.jsx';
 import { getTemplate } from './templates/index.js';
 import { PlatformHome } from './pages/PlatformHome.jsx';
+import { PreviewApp } from './preview/PreviewApp.jsx';
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 
@@ -45,6 +46,7 @@ function Root() {
   const { segments } = useRouter();
   const slug = (segments[0] || '').toLowerCase();
   if (!slug) return <PlatformHome />;
+  if (slug === '__preview') return <PreviewApp />; // prévia ao vivo do painel do CONTROL
   if (!SLUG.test(slug)) {
     return <StoreProvider slug="__invalid__"><StorefrontGate /></StoreProvider>;
   }

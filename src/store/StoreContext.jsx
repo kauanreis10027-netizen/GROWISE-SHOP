@@ -38,6 +38,25 @@ export function StoreProvider({ slug, children }) {
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
+// Prévia do painel do CONTROL: os dados chegam prontos (sem consultar o servidor) e mudam a cada edição.
+export function PreviewStoreProvider({ data, children }) {
+  const value = useMemo(() => {
+    const slug = '__preview';
+    const base = `/${slug}`;
+    const byId = new Map((data?.products || []).map((p) => [p.id, p]));
+    return {
+      status: 'ready',
+      ...data,
+      slug,
+      base,
+      path: (sub = '') => (sub ? `${base}/${sub.replace(/^\/+/, '')}` : base),
+      productById: (id) => byId.get(id) || null,
+      source: { kind: 'preview', getProduct: async (s, id) => byId.get(id) || null, validateCoupon: async () => null },
+    };
+  }, [data]);
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
 export function useStore() {
   const ctx = useContext(StoreContext);
   if (!ctx) throw new Error('useStore fora do StoreProvider');

@@ -465,3 +465,6 @@ button, input, select { font: inherit; color: inherit; }
 .slide-sub { font-size: clamp(13px, 1.4vw, 18px); max-width: 620px; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
 .slide-btn { margin-top: 6px; background: var(--c-primary, #111); color: #fff; padding: 11px 22px; font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; border-radius: 2px; }
 @media (max-width: 767px) { .slide-text { padding: 36px 18px 30px; } }
+/* prévia do painel: destaque do bloco que está sendo editado */
+.preview-flash { animation: preview-flash 1.6s ease-out 1; outline-offset: 4px; }
+@keyframes preview-flash { 0%, 60% { outline: 3px solid #1a9e3a; } 100% { outline: 3px solid transparent; } }

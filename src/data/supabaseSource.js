@@ -48,7 +48,7 @@ const mapBanner = (b, i, prefix) => ({
 });
 
 // Configuração publicada no painel (contrato v2 do CONTROL) → modelo da vitrine MODERN
-function mapStore(raw) {
+export function mapStore(raw) {
   const st = raw.store || {};
   const c = raw.config || {};
   const caps = raw.capabilities || {};
@@ -103,7 +103,7 @@ function mapStore(raw) {
   };
 }
 
-function mapProduct(raw) {
+export function mapProduct(raw) {
   return finalizeProduct({
     id: raw.id,
     name: raw.name,
@@ -124,18 +124,22 @@ function mapProduct(raw) {
   });
 }
 
+// Monta loja + catálogo a partir da resposta pública (também usado pela prévia do painel do CONTROL)
+export function buildStorefront(raw) {
+  const store = mapStore(raw);
+  const products = list(raw.products).map(mapProduct);
+  // categorias da vitrine: as da loja (ordem do painel) que têm produtos publicados
+  const fromProducts = categoriesFromProducts(products, Object.fromEntries(store.categories.filter((k) => k.imageUrl).map((k) => [k.slug, k.imageUrl])));
+  const order = new Map(store.categories.map((k, i) => [k.slug, i]));
+  const categories = fromProducts.sort((a, b) => (order.get(a.slug) ?? 999) - (order.get(b.slug) ?? 999));
+  return { store, products, categories };
+}
+
 export const supabaseSource = {
   kind: 'supabase',
   async getStorefront(slug) {
     const raw = await call({ action: 'storefront', slug });
-    if (!raw) return null;
-    const store = mapStore(raw);
-    const products = list(raw.products).map(mapProduct);
-    // categorias da vitrine: as da loja (ordem do painel) que têm produtos publicados
-    const fromProducts = categoriesFromProducts(products, Object.fromEntries(store.categories.filter((k) => k.imageUrl).map((k) => [k.slug, k.imageUrl])));
-    const order = new Map(store.categories.map((k, i) => [k.slug, i]));
-    const categories = fromProducts.sort((a, b) => (order.get(a.slug) ?? 999) - (order.get(b.slug) ?? 999));
-    return { store, products, categories };
+    return raw ? buildStorefront(raw) : null;
   },
   async getProduct(slug, productId) {
     if (!/^[0-9a-f-]{36}$/i.test(productId)) return null;

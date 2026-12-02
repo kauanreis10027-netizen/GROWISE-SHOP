@@ -115,10 +115,10 @@ export function Header() {
             </div>
             <div className="desktop-only" style={{ display: 'flex', justifyContent: 'center', width: '100%' }}><SearchBox id="q-desktop" /></div>
             <div className="head-actions">
-              <Link to={store.path('minha-conta')} className="account" data-testid="account-link">
+              {(!s.capabilities || s.capabilities.customer_accounts) && <Link to={store.path('minha-conta')} className="account" data-testid="account-link">
                 <Icon.User />
                 <span className="desktop-only" style={{ display: 'block', color: 'inherit' }}><strong>Olá! Faça login</strong><span>Ou cadastre-se</span></span>
-              </Link>
+              </Link>}
               {wa && <a className="head-icon" href={wa} target="_blank" rel="noopener noreferrer" aria-label="Falar no WhatsApp"><Icon.WhatsApp /></a>}
               <button className="head-icon" onClick={() => cart.setDrawerOpen(true)} aria-label={`Carrinho com ${cart.count} ${cart.count === 1 ? 'item' : 'itens'}`} data-testid="cart-button">
                 <Icon.Basket />
@@ -156,7 +156,7 @@ export function Header() {
         </ul>
         <div className="menu-sub">Atendimento</div>
         <ul className="menu-list">
-          <li><Link to={store.path('minha-conta')}>Minha conta</Link></li>
+          {(!s.capabilities || s.capabilities.customer_accounts) && <li><Link to={store.path('minha-conta')}>Minha conta</Link></li>}
           {links.slice(2).map((l) => <li key={l.to}><Link to={l.to}>{l.label}</Link></li>)}
         </ul>
       </Drawer>

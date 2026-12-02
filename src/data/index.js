@@ -2,6 +2,11 @@ import { config } from '../lib/env.js';
 import { demoSource } from './demoSource.js';
 import { supabaseSource } from './supabaseSource.js';
 
-// Fonte única para toda a vitrine. Trocar de "demo" para "supabase" não exige mudar nenhuma página.
-export const dataSource = config.dataSource === 'supabase' ? supabaseSource : demoSource;
+// Fonte por loja: a loja "demo" sempre usa a demonstração; as demais usam os dados reais do CONTROL
+// (ou a demonstração, se VITE_SHOP_DATA_SOURCE=demo). Nenhuma página precisa saber de onde vêm os dados.
+export function sourceFor(slug) {
+  if (slug === 'demo' || config.dataSource === 'demo') return demoSource;
+  return supabaseSource;
+}
+export const dataSource = config.dataSource === 'demo' ? demoSource : supabaseSource;
 export { IntegrationPendingError } from './supabaseSource.js';

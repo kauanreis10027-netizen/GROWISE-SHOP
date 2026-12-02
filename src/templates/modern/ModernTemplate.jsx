@@ -8,7 +8,7 @@ import { HomePage } from './pages/HomePage.jsx';
 import { CatalogPage } from './pages/CatalogPage.jsx';
 import { ProductPage } from './pages/ProductPage.jsx';
 import { CartPage } from './pages/CartPage.jsx';
-import { InfoPage } from './pages/InfoPage.jsx';
+import { CustomPage, FaqPage, InfoPage } from './pages/InfoPage.jsx';
 import { ContactPage } from './pages/ContactPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { AccountPage } from './pages/AccountPage.jsx';
@@ -27,6 +27,8 @@ function route(segments) {
   if (section === 'contato' && segments.length === 2) return <ContactPage />;
   if (section === 'minha-conta' && segments.length === 2) return <AccountPage />;
   if (INFO_PAGES.some((p) => p.slug === section) && segments.length === 2) return <InfoPage page={section} />;
+  if (section === 'p' && a && segments.length === 3) return <CustomPage slug={a} />;
+  if (section === 'perguntas-frequentes' && segments.length === 2) return <FaqPage />;
   return <NotFoundPage />;
 }
 

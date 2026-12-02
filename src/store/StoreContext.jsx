@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { dataSource, IntegrationPendingError } from '../data/index.js';
+import { sourceFor, IntegrationPendingError } from '../data/index.js';
 
 const StoreContext = createContext(null);
 
@@ -9,7 +9,7 @@ export function StoreProvider({ slug, children }) {
   useEffect(() => {
     let alive = true;
     setState({ status: 'loading' });
-    dataSource.getStorefront(slug)
+    sourceFor(slug).getStorefront(slug)
       .then((data) => {
         if (!alive) return;
         if (!data) setState({ status: 'notfound' });
@@ -31,7 +31,7 @@ export function StoreProvider({ slug, children }) {
       base,
       path: (sub = '') => (sub ? `${base}/${sub.replace(/^\/+/, '')}` : base),
       productById: (id) => byId.get(id) || null,
-      source: dataSource,
+      source: sourceFor(slug),
     };
   }, [state, slug]);
 

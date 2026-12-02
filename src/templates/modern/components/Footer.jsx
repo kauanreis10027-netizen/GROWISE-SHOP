@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from '../../../lib/router.jsx';
 import { useStore } from '../../../store/StoreContext.jsx';
 import { whatsappLink } from '../../../lib/format.js';
-import { INFO_PAGES } from '../pages/infoPages.js';
+import { infoLinks } from '../pages/InfoPage.jsx';
 import { safeUrl } from './ui.jsx';
 import { Icon } from './Icons.jsx';
 import { Logo } from './Header.jsx';
@@ -38,7 +38,6 @@ export function Footer() {
   const s = store.store;
   const c = s.contact || {};
   const wa = whatsappLink(c.whatsapp, `Olá! Vim pela loja virtual da ${s.name}.`);
-  const pages = INFO_PAGES.filter((p) => s.texts?.[p.key]);
   const socials = [['instagram', 'Instagram', Icon.Instagram], ['facebook', 'Facebook', Icon.Facebook], ['tiktok', 'TikTok', Icon.TikTok], ['youtube', 'YouTube', Icon.YouTube]]
     .filter(([k]) => safeUrl(s.social?.[k]));
   const methods = (s.payments?.methods || []).filter((m) => PAY_LABELS[m]);
@@ -69,7 +68,7 @@ export function Footer() {
             <div>
               <h3>Institucional</h3>
               <ul>
-                {pages.map((p) => <li key={p.slug}><Link to={store.path(p.slug)}>{p.title}</Link></li>)}
+                {infoLinks(store).map((l) => <li key={l.key}><Link to={l.to}>{l.title}</Link></li>)}
                 <li><Link to={store.path('contato')}>Contato</Link></li>
               </ul>
             </div>
@@ -87,7 +86,7 @@ export function Footer() {
               <h3>Compra segura</h3>
               <ul>
                 <li><Icon.Shield style={{ width: 15, height: 15, display: 'inline', verticalAlign: '-3px', marginRight: 6 }} />Site protegido</li>
-                <li>Pagamento processado por intermediador seguro</li>
+                {s.capabilities && !s.capabilities.checkout ? <li>Pedido confirmado direto com a loja pelo WhatsApp</li> : <li>Pagamento processado por intermediador seguro</li>}
                 {s.shipping?.freeShippingAbove > 0 && <li>Frete grátis acima de {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(s.shipping.freeShippingAbove)}</li>}
               </ul>
             </div>

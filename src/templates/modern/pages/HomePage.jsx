@@ -29,6 +29,13 @@ function BannerSlider({ banners }) {
               {b.mobileImageUrl && <source media="(max-width: 767px)" srcSet={b.mobileImageUrl} />}
               <img src={b.imageUrl} alt={b.alt || ''} loading={idx === 0 ? 'eager' : 'lazy'} />
             </picture>
+            {(b.title || b.subtitle || b.buttonText) && (
+              <span className="slide-text">
+                {b.title && <strong className="slide-title">{b.title}</strong>}
+                {b.subtitle && <span className="slide-sub">{b.subtitle}</span>}
+                {b.buttonText && <span className="slide-btn">{b.buttonText}</span>}
+              </span>
+            )}
           </StoreLink>
         ))}
       </div>
@@ -119,6 +126,22 @@ function Trust({ items }) {
   );
 }
 
+// Bloco "texto com imagem" (seção opcional da página inicial)
+function TextImage({ b }) {
+  if (!b.title && !b.text) return null;
+  return (
+    <section className="section" data-testid="text-image">
+      <div className={`wrap text-image${b.imageUrl ? '' : ' no-img'}`}>
+        {b.imageUrl && <img src={b.imageUrl} alt="" loading="lazy" />}
+        <div>
+          {b.title && <h2 className="section-title">{b.title}</h2>}
+          {b.text && <p className="prose">{b.text}</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // Produtos de uma vitrine conforme a origem configurada pela loja.
 function showcaseProducts(store, sc) {
   const all = store.products || [];
@@ -163,16 +186,17 @@ export function HomePage() {
   const blocks = s.showcases?.length ? s.showcases
     : [{ id: 'f', source: 'featured', title: 'Destaques' }, ...store.categories.map((c) => ({ id: c.slug, source: 'category', categorySlug: c.slug }))];
 
-  usePageMeta({ title: `${s.name} | Loja virtual`, description: s.texts?.footer || `Compre online na ${s.name}.`, image: s.banners?.[0]?.imageUrl, themeColor: s.theme?.headerBg });
+  usePageMeta({ title: s.seo?.title || `${s.name} | Loja virtual`, description: s.seo?.description || s.texts?.footer || `Compre online na ${s.name}.`, image: s.banners?.[0]?.imageUrl, themeColor: s.theme?.headerBg });
 
   return (
     <>
       <Banners banners={s.banners || []} side={(s.sideBanners || [])[0]} />
-      <CategoryCircles items={circles} />
+      {s.showCategoryCircles !== false && <CategoryCircles items={circles} />}
       {blocks.map((b, idx) => {
         const key = b.id || idx;
         if (b.type === 'promoBanners') return <PromoBanners key={key} items={s.promoBanners || []} />;
         if (b.type === 'trust') return <Trust key={key} items={s.trust || []} />;
+        if (b.type === 'textImage') return <TextImage key={key} b={b} />;
         return <Showcase key={key} sc={b} />;
       })}
     </>

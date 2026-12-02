@@ -122,7 +122,7 @@ function ProductView({ product }) {
             {inst && <span><strong>{inst.count} x</strong> de <strong>{formatPrice(inst.value)}</strong> sem juros</span>}
             {pix != null && <span><strong>{payments.pixDiscountPercent}% de desconto</strong> pagando com Pix</span>}
             {hasFreeShipping(product.price, store.store.shipping) && <span><Icon.Truck style={{ width: 15, height: 15, display: 'inline', verticalAlign: '-3px' }} /> Frete grátis neste produto</span>}
-            <button className="link" onClick={() => setShowPay((v) => !v)} data-testid="payment-toggle">Ver mais detalhes</button>
+            {(!store.store.capabilities || store.store.capabilities.checkout) && <button className="link" onClick={() => setShowPay((v) => !v)} data-testid="payment-toggle">Ver mais detalhes</button>}
           </div>
           {showPay && <PaymentDetails price={product.price} payments={payments} onClose={() => setShowPay(false)} />}
 
@@ -143,7 +143,7 @@ function ProductView({ product }) {
             </div>
           )}
 
-          <ShippingCalc subtotal={product.price * sel.qty} />
+          {(!store.store.capabilities || (store.store.shipping?.options || []).length > 0) && <ShippingCalc subtotal={product.price * sel.qty} />}
         </div>
       </div>
 

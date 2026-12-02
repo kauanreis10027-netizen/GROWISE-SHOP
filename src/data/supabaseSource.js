@@ -1,104 +1,123 @@
-// Fonte REAL: dados do GROWISE CONTROL via RPCs públicas (SECURITY DEFINER) do Supabase.
-// A vitrine NUNCA lê tabelas diretamente: o papel anon continua sem acesso a products/product_variants/stores.
-// As RPCs abaixo ainda NÃO existem no banco — são da Etapa 2/3 da arquitetura. Contrato em docs/INTEGRACAO_CONTROL.md.
+// Fonte REAL: dados do GROWISE CONTROL pela Edge Function pública "shop-public" (Etapa 3).
+// A vitrine nunca lê tabelas: a função só devolve o que a loja PUBLICOU no painel do CONTROL
+// (configuração publicada, categorias ativas e produtos publicados, sem custo e sem estoque exato).
 import { config } from '../lib/env.js';
 import { categoriesFromProducts, finalizeProduct, MAX_PURCHASE_QTY } from './contract.js';
-import { slugify } from '../lib/format.js';
 
 export class IntegrationPendingError extends Error {
   constructor(fn) {
-    super(`Integração pendente: a função pública ${fn} ainda não existe no banco.`);
+    super(`Integração pendente: ${fn} ainda não está disponível.`);
     this.name = 'IntegrationPendingError';
   }
 }
 
-async function rpc(fn, args) {
-  if (!config.supabaseUrl || !config.supabaseAnonKey) throw new Error('Supabase não configurado (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).');
-  const res = await fetch(`${config.supabaseUrl}/rest/v1/rpc/${fn}`, {
-    method: 'POST',
-    headers: {
-      apikey: config.supabaseAnonKey,
-      Authorization: `Bearer ${config.supabaseAnonKey}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify(args),
-  });
-  if (res.status === 404) {
-    const body = await res.json().catch(() => ({}));
-    if (body && body.code === 'PGRST202') throw new IntegrationPendingError(fn);
-    return null;
+async function call(body) {
+  let res;
+  try {
+    res = await fetch(`${config.supabaseUrl}/functions/v1/shop-public`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('Sem conexão com a internet.');
   }
-  if (!res.ok) throw new Error(`Falha ao carregar a loja (${res.status}).`);
-  return res.json();
+  const data = await res.json().catch(() => null);
+  if (res.status === 404 && (data?.error === 'not_available' || data?.error === 'product_not_found')) return null;
+  if (res.status === 404 && !data) throw new IntegrationPendingError('shop-public');
+  if (!res.ok || !data || data.ok === false) throw new Error(data?.message || `Falha ao carregar a loja (${res.status}).`);
+  return data.data;
 }
 
-function publicImageUrl(path) {
-  if (!path) return null;
-  if (/^https?:\/\//.test(path)) return path;
-  return `${config.supabaseUrl}/storage/v1/object/public/${config.publicBucket}/${String(path).replace(/^\/+/, '')}`;
-}
+const publicImageUrl = (path) => {
+  if (!path || typeof path !== 'string') return null;
+  if (/^https:\/\//.test(path)) return path;
+  return `${config.supabaseUrl}/storage/v1/object/public/${config.publicBucket}/${path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')}`;
+};
+const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+const str = (v) => (typeof v === 'string' ? v.trim() : '');
+const on = (x) => x.enabled !== false;
 
 const mapBanner = (b, i, prefix) => ({
-  id: b.id || `${prefix}-${i}`,
-  alt: b.alt || '',
-  href: b.href || 'produtos',
-  imageUrl: publicImageUrl(b.image_path),
-  mobileImageUrl: publicImageUrl(b.mobile_image_path),
+  id: `${prefix}-${i}`,
+  alt: str(b.title) || str(b.alt),
+  title: str(b.title), subtitle: str(b.subtitle), buttonText: str(b.buttonText),
+  href: str(b.href),
+  imageUrl: publicImageUrl(b.imagePath),
+  mobileImageUrl: publicImageUrl(b.mobileImagePath),
 });
 
+// Configuração publicada no painel (contrato v2 do CONTROL) → modelo da vitrine MODERN
 function mapStore(raw) {
-  const s = raw || {};
-  const list = (v) => (Array.isArray(v) ? v : []);
+  const st = raw.store || {};
+  const c = raw.config || {};
+  const caps = raw.capabilities || {};
+  const sections = list(c.sections).length ? list(c.sections) : [{ type: 'hero' }, { type: 'categories' }, { type: 'products' }, { type: 'promo_banners' }, { type: 'benefits' }];
+  const visible = (t) => sections.some((s) => s.type === t && on(s));
+  const categories = list(raw.categories).map((k) => ({ slug: k.slug, name: k.name, imageUrl: publicImageUrl(k.image_path) }));
+
+  // blocos da página inicial na ordem escolhida pela loja
+  const showcases = [];
+  for (const [i, s] of sections.entries()) {
+    if (!on(s)) continue;
+    if (s.type === 'products') {
+      showcases.push({ id: `new-${i}`, source: 'new', title: str(s.title) || 'Novidades', layout: 'carousel', limit: 12 });
+      showcases.push({ id: `sale-${i}`, source: 'sale', title: 'Ofertas', layout: 'carousel', limit: 12 });
+      for (const k of categories) showcases.push({ id: `cat-${k.slug}`, source: 'category', categorySlug: k.slug, title: k.name, layout: 'carousel', limit: 12 });
+    } else if (s.type === 'promo_banners') showcases.push({ id: `promo-${i}`, type: 'promoBanners' });
+    else if (s.type === 'benefits') showcases.push({ id: `trust-${i}`, type: 'trust' });
+    else if (s.type === 'text_image') showcases.push({ id: `text-${i}`, type: 'textImage', title: str(s.title), text: str(s.text), imageUrl: publicImageUrl(s.imagePath) });
+  }
+
+  const contact = c.contact || {};
+  const company = c.company || {};
+  const pages = list(c.pages).filter((p) => on(p) && str(p.slug) && str(p.body)).map((p) => ({ slug: str(p.slug), title: str(p.title) || str(p.slug), text: str(p.body) }));
   return {
-    id: s.id,
-    slug: s.slug,
-    name: s.name,
-    logoUrl: publicImageUrl(s.logo_path),
+    slug: st.slug,
+    name: st.name,
+    logoUrl: publicImageUrl(c.identity?.logoPath),
     template: 'modern',
-    theme: s.theme || {},
-    topbar: { enabled: s.topbar?.enabled !== false, messages: list(s.topbar?.messages).map(String).slice(0, 4) },
-    banners: list(s.banners).map((b, i) => mapBanner(b, i, 'banner')).filter((b) => b.imageUrl),
-    sideBanners: list(s.side_banners).map((b, i) => mapBanner(b, i, 'side')).filter((b) => b.imageUrl),
-    promoBanners: list(s.promo_banners).map((b, i) => mapBanner(b, i, 'promo')).filter((b) => b.imageUrl),
-    categories: list(s.categories).map((c) => ({ slug: c.slug, imageUrl: publicImageUrl(c.image_path) })),
-    showcases: list(s.showcases).map((v, i) => ({
-      id: v.id || `showcase-${i}`,
-      type: ['promoBanners', 'trust'].includes(v.type) ? v.type : undefined,
-      title: v.title || '',
-      source: ['category', 'featured', 'sale', 'new'].includes(v.source) ? v.source : 'featured',
-      categorySlug: v.category_slug || null,
-      layout: v.layout === 'list' ? 'list' : 'carousel',
-      limit: Math.min(Number(v.limit) || 12, 24),
-    })),
-    featuredProductIds: list(s.featured_product_ids).map(String),
-    trust: list(s.trust).slice(0, 4),
-    payments: s.payments || {},
-    shipping: s.shipping || {},
-    newsletter: { enabled: false, ...(s.newsletter || {}) },
-    texts: s.texts || {},
-    company: s.company || {},
-    contact: s.contact || {},
-    social: s.social || {},
+    theme: c.theme || {},
+    // barra de avisos só aparece se estiver ligada E tiver ao menos uma mensagem
+    topbar: (() => { const m = (Array.isArray(c.topbar?.messages) ? c.topbar.messages : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 5); return { enabled: c.topbar?.enabled === true && m.length > 0, messages: m }; })(),
+    banners: visible('hero') ? list(c.banners).filter(on).map((b, i) => mapBanner(b, i, 'banner')).filter((b) => b.imageUrl) : [],
+    sideBanners: list(c.sideBanners).filter(on).map((b, i) => mapBanner(b, i, 'side')).filter((b) => b.imageUrl),
+    promoBanners: list(c.promoBanners).filter(on).map((b, i) => mapBanner(b, i, 'promo')).filter((b) => b.imageUrl),
+    categories,
+    showCategoryCircles: visible('categories'),
+    showcases,
+    featuredProductIds: [],
+    trust: list(c.benefits).filter((b) => on(b) && str(b.title)).map((b) => ({ icon: str(b.icon) || 'check', title: str(b.title), text: str(b.text) })).slice(0, 8),
+    payments: {},
+    shipping: {},
+    newsletter: { enabled: false },
+    texts: { shipping: str(c.shipping?.text), footer: str(c.seo?.description) },
+    customPages: pages,
+    faq: list(c.faq).filter((x) => str(x.q)).map((x) => ({ q: str(x.q), a: str(x.a) })),
+    seo: { title: str(c.seo?.title), description: str(c.seo?.description) },
+    company: { legalName: str(company.name), document: str(company.cnpj) },
+    contact: { whatsapp: str(contact.whatsapp), email: str(contact.email), address: str(company.address) },
+    social: c.social || {},
+    capabilities: caps,
     demo: false,
   };
 }
 
 function mapProduct(raw) {
-  const categoryName = raw.category ? String(raw.category).trim() : '';
   return finalizeProduct({
     id: raw.id,
     name: raw.name,
     description: raw.description,
-    category: categoryName ? { slug: slugify(categoryName), name: categoryName } : null,
-    price: raw.price,
-    compareAtPrice: raw.compare_at_price,
+    category: raw.category && raw.category.slug ? { slug: raw.category.slug, name: raw.category.name } : null,
+    price: Number(raw.price),
+    compareAtPrice: raw.compare_at_price != null ? Number(raw.compare_at_price) : null,
     createdAt: raw.created_at,
-    images: (raw.images || []).map((img) => ({ url: publicImageUrl(img.path), alt: img.alt || raw.name, color: img.color || null })),
-    variants: (raw.variants || []).map((v) => ({
+    images: list(raw.images).map((img) => ({ url: publicImageUrl(img.path), alt: img.alt || raw.name, color: img.color || null })),
+    variants: list(raw.variants).map((v) => ({
       id: v.id,
-      size: v.size,
-      color: v.color,
+      // tamanhos curtos em maiúsculas (p, gg → P, GG); cor com inicial maiúscula (preta → Preta)
+      size: typeof v.size === 'string' && /^[a-z]{1,4}$/i.test(v.size.trim()) ? v.size.trim().toUpperCase() : v.size,
+      color: typeof v.color === 'string' && v.color.trim() ? v.color.trim().charAt(0).toUpperCase() + v.color.trim().slice(1) : v.color,
       stock: ['available', 'low', 'out'].includes(v.stock) ? v.stock : 'out',
       maxQty: Math.min(Number(v.max_qty) || 0, MAX_PURCHASE_QTY),
     })),
@@ -108,20 +127,23 @@ function mapProduct(raw) {
 export const supabaseSource = {
   kind: 'supabase',
   async getStorefront(slug) {
-    const storeRaw = await rpc('shop_public_store', { p_slug: slug });
-    if (!storeRaw) return null;
-    const list = (await rpc('shop_public_catalog', { p_slug: slug })) || [];
-    const products = list.map(mapProduct);
-    return { store: mapStore(storeRaw), products, categories: categoriesFromProducts(products) };
+    const raw = await call({ action: 'storefront', slug });
+    if (!raw) return null;
+    const store = mapStore(raw);
+    const products = list(raw.products).map(mapProduct);
+    // categorias da vitrine: as da loja (ordem do painel) que têm produtos publicados
+    const fromProducts = categoriesFromProducts(products, Object.fromEntries(store.categories.filter((k) => k.imageUrl).map((k) => [k.slug, k.imageUrl])));
+    const order = new Map(store.categories.map((k, i) => [k.slug, i]));
+    const categories = fromProducts.sort((a, b) => (order.get(a.slug) ?? 999) - (order.get(b.slug) ?? 999));
+    return { store, products, categories };
   },
   async getProduct(slug, productId) {
     if (!/^[0-9a-f-]{36}$/i.test(productId)) return null;
-    const raw = await rpc('shop_public_product', { p_slug: slug, p_product_id: productId });
+    const raw = await call({ action: 'product', slug, product_id: productId });
     return raw ? mapProduct(raw) : null;
   },
-  // Validação de cupom no servidor (Etapa 5: shop_coupons). Até lá, lança IntegrationPendingError.
-  async validateCoupon(slug, code) {
-    const raw = await rpc('shop_public_coupon', { p_slug: slug, p_code: String(code || '').trim() });
-    return raw ? { code: raw.code, kind: raw.kind, value: Number(raw.value), label: raw.label || '' } : null;
+  // Cupons só existem a partir da Etapa 5 (checkout). Até lá, a caixa de cupom não aparece.
+  async validateCoupon() {
+    throw new IntegrationPendingError('cupom');
   },
 };

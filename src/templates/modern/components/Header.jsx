@@ -4,11 +4,11 @@ import { useStore } from '../../../store/StoreContext.jsx';
 import { useCart } from '../../../cart/CartContext.jsx';
 import { formatPrice, discountPercent, whatsappLink } from '../../../lib/format.js';
 import { INFO_PAGES } from '../pages/infoPages.js';
-import { Drawer, StoreLink } from './ui.jsx';
+import { Drawer, ExampleChip, StoreLink } from './ui.jsx';
 import { infoLinks } from '../pages/InfoPage.jsx';
 import { Icon } from './Icons.jsx';
 
-function TopBar({ messages }) {
+function TopBar({ messages, example }) {
   const [i, setI] = useState(0);
   const n = messages.length;
   useEffect(() => {
@@ -21,6 +21,7 @@ function TopBar({ messages }) {
       <div className="wrap">
         {n > 1 && <button onClick={() => setI((i - 1 + n) % n)} aria-label="Mensagem anterior"><Icon.Left /></button>}
         <div className="adbar-msg" aria-live="polite">{messages[i % n]}</div>
+        {example && <ExampleChip edit="inicio" className="adbar-ex">Exemplo</ExampleChip>}
         {n > 1 && <button onClick={() => setI((i + 1) % n)} aria-label="Próxima mensagem"><Icon.Right /></button>}
       </div>
     </div>
@@ -32,7 +33,9 @@ export function Logo({ className = '' }) {
   const s = store.store;
   return (
     <Link to={store.base} className={`logo${s.logoUrl && s.logoShape === 'round' ? ' round' : ''} ${className}`} aria-label={`${s.name} — início`} data-testid="logo">
-      {s.logoUrl ? <img src={s.logoUrl} alt={s.name} /> : <span className="logo-text">{s.name}</span>}
+      {s.logoUrl ? <img src={s.logoUrl} alt={s.name} />
+        : s.logoPlaceholder ? <span className="logo-ph" data-edit="identidade" role="button"><i aria-hidden="true">＋</i><span>Adicione<br />sua logo</span></span>
+        : <span className="logo-text">{s.name}</span>}
     </Link>
   );
 }
@@ -111,7 +114,8 @@ export function Header() {
   return (
     <>
       {s.demo && <div className="demo-bar" data-testid="demo-banner">Loja de demonstração — produtos, preços e imagens fictícios, apenas para visualizar o modelo.</div>}
-      {showTop && <TopBar messages={messages} />}
+      {s.preview && (s.previewFilled || []).length > 0 && <div className="demo-bar preview-bar" data-testid="preview-example-bar">Prévia: os itens marcados <b>EXEMPLO</b> mostram como a loja fica pronta. Clique neles para trocar pelos seus. Eles somem sozinhos e <b>nunca aparecem na loja publicada</b>.</div>}
+      {showTop && <TopBar messages={messages} example={!!s.topbar?.example} />}
       <header className="header" data-testid="header">
         <div className="header-main">
           <div className="wrap">

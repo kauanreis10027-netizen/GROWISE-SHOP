@@ -34,6 +34,10 @@ const publicImageUrl = (path) => {
   if (/^https:\/\//.test(path)) return path;
   return `${config.supabaseUrl}/storage/v1/object/public/${config.publicBucket}/${path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')}`;
 };
+const publicVideoUrl = (path) => {
+  if (!path || typeof path !== 'string' || /^https?:/.test(path)) return null;
+  return `${config.supabaseUrl}/storage/v1/object/public/${config.videoBucket}/${path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')}`;
+};
 const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const on = (x) => x.enabled !== false;
@@ -45,6 +49,11 @@ const mapBanner = (b, i, prefix) => ({
   href: str(b.href),
   imageUrl: publicImageUrl(b.imagePath),
   mobileImageUrl: publicImageUrl(b.mobileImagePath),
+  // banner em vídeo (Etapa 4.2): vídeo + capa (primeiro quadro) para computador e, opcional, celular
+  videoUrl: publicVideoUrl(b.videoPath),
+  mobileVideoUrl: publicVideoUrl(b.mobileVideoPath),
+  posterUrl: publicImageUrl(b.posterPath),
+  mobilePosterUrl: publicImageUrl(b.mobilePosterPath),
 });
 
 // Configuração publicada no painel (contrato v2 do CONTROL) → modelo da vitrine MODERN
@@ -84,7 +93,7 @@ export function mapStore(raw) {
     theme: c.theme || {},
     // barra de avisos só aparece se estiver ligada E tiver ao menos uma mensagem
     topbar: (() => { const m = (Array.isArray(c.topbar?.messages) ? c.topbar.messages : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 5); return { enabled: c.topbar?.enabled === true && m.length > 0, messages: m }; })(),
-    banners: visible('hero') ? list(c.banners).filter(on).map((b, i) => mapBanner(b, i, 'banner')).filter((b) => b.imageUrl) : [],
+    banners: visible('hero') ? list(c.banners).filter(on).map((b, i) => mapBanner(b, i, 'banner')).filter((b) => b.imageUrl || b.videoUrl) : [],
     sideBanners: list(c.sideBanners).filter(on).map((b, i) => mapBanner(b, i, 'side')).filter((b) => b.imageUrl),
     promoBanners: list(c.promoBanners).filter(on).map((b, i) => mapBanner(b, i, 'promo')).filter((b) => b.imageUrl),
     categories,

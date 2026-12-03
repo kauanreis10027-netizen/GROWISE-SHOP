@@ -51,7 +51,7 @@ export function Footer() {
         <div className="footer-top">
           <div className="wrap">
             <Logo />
-            {(s.footerAbout || s.texts?.footer) && <p className="footer-about">{s.footerAbout || s.texts.footer}</p>}
+            {(s.footerAbout || s.texts?.footer) && <p className={`footer-about${s.footerExample ? ' is-example' : ''}`} {...(s.footerExample ? { 'data-edit': 'informacoes' } : {})}>{s.footerAbout || s.texts.footer}</p>}
             {socials.length > 0 && (
               <div className="social">
                 {socials.map(([k, label, Ico]) => <a key={k} href={safeUrl(s.social[k])} target="_blank" rel="noopener noreferrer" aria-label={label}><Ico /></a>)}

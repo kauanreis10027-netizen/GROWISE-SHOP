@@ -13,6 +13,11 @@ export function safeUrl(url) {
 }
 
 // Link configurado pelo lojista: caminho interno ("categoria/x") ou URL https externa.
+// Prévia do painel: selo de conteúdo de exemplo. Clicar leva à etapa do editor onde o lojista troca.
+export function ExampleChip({ edit, children, className = '' }) {
+  return <span className={`ex-chip ${className}`} data-edit={edit} role="button" tabIndex={0}>{children} <b aria-hidden="true">✎</b></span>;
+}
+
 export function StoreLink({ href, children, ...rest }) {
   const store = useStore();
   const ext = safeUrl(href);

@@ -113,7 +113,9 @@ export function CartPanel({ onNavigate }) {
         {inst && <div className="pix" style={{ fontWeight: 400 }}>ou {inst.count} x de {formatPrice(inst.value)} sem juros</div>}
       </div>
       <div className="cart-ctas">
-        {viaWhatsApp ? (
+        {store.store.preview ? (
+          <div className="notice info" role="status" data-testid="checkout-preview">Prévia: aqui o carrinho serve só para você ver como funciona. Nenhum pedido é enviado.</div>
+        ) : viaWhatsApp ? (
           waOrder ? (
             <>
               <a className="btn block wa-btn" href={waOrder} target="_blank" rel="noopener noreferrer" data-testid="checkout-whatsapp"><Icon.WhatsApp /> Finalizar pedido pelo WhatsApp</a>

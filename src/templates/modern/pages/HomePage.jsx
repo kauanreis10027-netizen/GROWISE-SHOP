@@ -3,8 +3,42 @@ import { Link } from '../../../lib/router.jsx';
 import { useStore } from '../../../store/StoreContext.jsx';
 import { usePageMeta } from '../../../lib/seo.js';
 import { ProductRail, ProductList } from '../components/ProductCard.jsx';
-import { StoreLink } from '../components/ui.jsx';
+import { ExampleChip, StoreLink } from '../components/ui.jsx';
 import { Icon, TRUST_ICONS } from '../components/Icons.jsx';
+
+// ---------- Banner em vídeo (Etapa 4.2) ----------
+// Toca sozinho, sem som, em repetição e sem controles. Para não pesar a loja:
+// - só baixa o vídeo quando o banner está (quase) na tela e é o slide atual; fora disso, pausa;
+// - no celular usa o vídeo de celular (mais leve), se houver;
+// - quem pediu menos animação no aparelho, ou está economizando dados, vê só a capa (imagem).
+const mq = (q) => typeof window !== 'undefined' && window.matchMedia && window.matchMedia(q).matches;
+function BannerVideo({ b, active, eager }) {
+  const ref = useRef(null);
+  const [near, setNear] = useState(false);
+  const mobile = mq('(max-width: 767px)');
+  const src = (mobile && b.mobileVideoUrl) || b.videoUrl;
+  const poster = (mobile && b.mobileVideoUrl ? b.mobilePosterUrl : b.posterUrl) || b.posterUrl || b.imageUrl || undefined;
+  const still = mq('(prefers-reduced-motion: reduce)') || (typeof navigator !== 'undefined' && navigator.connection && navigator.connection.saveData === true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || still || typeof IntersectionObserver === 'undefined') { setNear(true); return undefined; }
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [still]);
+  const play = near && active && !still;
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || still) return;
+    if (play) { const p = v.play(); if (p && p.catch) p.catch(() => { /* navegador bloqueou: fica a capa */ }); } else v.pause();
+  }, [play, still, src]);
+  if (still) return poster ? <img src={poster} alt={b.alt || ''} loading={eager ? 'eager' : 'lazy'} /> : null;
+  return (
+    <video ref={ref} className="slide-video" src={near || eager ? src : undefined} poster={poster} muted loop playsInline autoPlay={eager}
+      preload={eager ? 'auto' : 'none'} disablePictureInPicture disableRemotePlayback controls={false} aria-label={b.alt || undefined} data-testid="hero-video"
+      onContextMenu={(e) => e.preventDefault()} />
+  );
+}
 
 // ---------- Carrossel principal (automático + manual) + banner lateral ----------
 function BannerSlider({ banners }) {
@@ -14,9 +48,10 @@ function BannerSlider({ banners }) {
   const touch = useRef(null);
   useEffect(() => {
     if (n < 2 || paused) return undefined;
-    const t = setInterval(() => setI((x) => (x + 1) % n), 5500);
-    return () => clearInterval(t);
-  }, [n, paused]);
+    // slide com vídeo fica mais tempo na tela
+    const t = setTimeout(() => setI((x) => (x + 1) % n), banners[i]?.videoUrl ? 12000 : 5500);
+    return () => clearTimeout(t);
+  }, [n, paused, i, banners]);
   const go = (d) => setI((x) => (x + d + n) % n);
   return (
     <div className="slider" data-testid="hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
@@ -24,11 +59,14 @@ function BannerSlider({ banners }) {
       onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? 0); if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
       <div className="slider-track" style={{ transform: `translateX(-${i * 100}%)` }}>
         {banners.map((b, idx) => (
-          <StoreLink key={b.id || idx} href={b.href} className={`slide${b.mobileImageUrl ? '' : ' no-mobile'}`} aria-hidden={idx !== i} tabIndex={idx === i ? 0 : -1} data-testid="hero-slide">
-            <picture>
-              {b.mobileImageUrl && <source media="(max-width: 767px)" srcSet={b.mobileImageUrl} />}
-              <img src={b.imageUrl} alt={b.alt || ''} loading={idx === 0 ? 'eager' : 'lazy'} />
-            </picture>
+          <StoreLink key={b.id || idx} href={b.href} className={`slide${(b.videoUrl ? b.mobileVideoUrl : b.mobileImageUrl) ? '' : ' no-mobile'}`} aria-hidden={idx !== i} tabIndex={idx === i ? 0 : -1} data-testid="hero-slide">
+            {b.videoUrl ? <BannerVideo b={b} active={idx === i} eager={idx === 0} /> : (
+              <picture>
+                {b.mobileImageUrl && <source media="(max-width: 767px)" srcSet={b.mobileImageUrl} />}
+                <img src={b.imageUrl} alt={b.alt || ''} loading={idx === 0 ? 'eager' : 'lazy'} />
+              </picture>
+            )}
+            {b.example && <ExampleChip edit={b.example.edit}>Exemplo · {b.example.label}</ExampleChip>}
             {(b.title || b.subtitle || b.buttonText) && (
               <span className="slide-text">
                 {b.title && <strong className="slide-title">{b.title}</strong>}
@@ -62,6 +100,7 @@ function Banners({ banners, side }) {
           {side && (
             <StoreLink href={side.href} className="side-banner" data-testid="side-banner">
               <img src={side.imageUrl} alt={side.alt || ''} />
+              {side.example && <ExampleChip edit={side.example.edit}>Exemplo</ExampleChip>}
             </StoreLink>
           )}
         </div>
@@ -78,7 +117,7 @@ function CategoryCircles({ items }) {
     <section className="section" style={{ paddingTop: 30 }} data-testid="category-circles">
       <div className="wrap">
         <div className="cats">
-          <h2 className="cats-title">Categorias</h2>
+          <h2 className="cats-title">Categorias{items.some((c) => c.demo) && <><br /><ExampleChip edit="categorias" className="inline">Exemplos · crie as suas</ExampleChip></>}</h2>
           <div className="cats-list">
             {items.map((c) => (
               <Link key={c.slug} to={store.path(`categoria/${c.slug}`)} className="cat">
@@ -99,7 +138,7 @@ function PromoBanners({ items }) {
     <section className="section" data-testid="promo-banners">
       <div className="wrap promo-banners">
         {items.map((b, idx) => (
-          <StoreLink key={b.id || idx} href={b.href} className="promo-banner"><img src={b.imageUrl} alt={b.alt || ''} loading="lazy" /></StoreLink>
+          <StoreLink key={b.id || idx} href={b.href} className="promo-banner"><img src={b.imageUrl} alt={b.alt || ''} loading="lazy" />{b.example && <ExampleChip edit={b.example.edit}>Exemplo · {b.example.label}</ExampleChip>}</StoreLink>
         ))}
       </div>
     </section>
@@ -111,6 +150,7 @@ function Trust({ items }) {
   return (
     <section className="section" data-testid="trust">
       <div className="wrap trust">
+        {items[0]?.example && <ExampleChip edit="inicio" className="corner">Benefícios de exemplo · coloque os seus</ExampleChip>}
         {items.map((t, idx) => {
           const Ico = TRUST_ICONS[t.icon] || Icon.Check;
           return (
@@ -180,7 +220,7 @@ export function HomePage() {
   const circles = (s.categories?.length ? s.categories : store.categories.map((c) => ({ slug: c.slug })))
     .map((c) => {
       const cat = store.categories.find((x) => x.slug === c.slug);
-      return cat ? { slug: cat.slug, name: c.name || cat.name, imageUrl: c.imageUrl || cat.imageUrl } : null;
+      return cat ? { slug: cat.slug, name: c.name || cat.name, imageUrl: c.imageUrl || cat.imageUrl, demo: !!(c.demo || cat.demo) } : null;
     })
     .filter(Boolean);
   const blocks = s.showcases?.length ? s.showcases

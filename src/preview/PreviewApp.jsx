@@ -9,6 +9,7 @@ import { PreviewStoreProvider } from '../store/StoreContext.jsx';
 import { CartProvider } from '../cart/CartContext.jsx';
 import { buildStorefront } from '../data/supabaseSource.js';
 import { getTemplate } from '../templates/index.js';
+import { fillWithDemo } from './demoFill.js';
 
 const CONTROL_RE = /^https:\/\/controle-growise(-[a-z0-9-]+)?\.vercel\.app$/;
 const LOCAL_RE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{2,5})?$/;
@@ -39,6 +40,7 @@ export function PreviewApp() {
   const { navigate, segments } = useRouter();
   const [raw, setRaw] = useState(null);
   const [focus, setFocus] = useState(null);
+  const [demo, setDemo] = useState(true); // conteúdo de exemplo onde a loja está vazia (o painel pode desligar)
 
   useEffect(() => {
     const onMsg = (e) => {
@@ -49,6 +51,7 @@ export function PreviewApp() {
       if (type === 'preview:data' && e.data.payload) setRaw(e.data.payload);
       if (type === 'preview:navigate') navigate('/__preview' + (e.data.path ? '/' + String(e.data.path).replace(/^\/+/, '') : ''));
       if (type === 'preview:focus') setFocus({ target: e.data.target, t: Date.now() });
+      if (type === 'preview:demo') setDemo(e.data.on !== false);
     };
     window.addEventListener('message', onMsg);
     // avisa o painel que a prévia está pronta para receber dados (o painel confirma a origem na resposta)
@@ -61,8 +64,23 @@ export function PreviewApp() {
 
   const data = useMemo(() => {
     if (!raw) return null;
-    try { return buildStorefront(raw); } catch { return null; }
-  }, [raw]);
+    try {
+      const real = buildStorefront(raw);
+      return demo ? fillWithDemo(real, raw) : { ...real, store: { ...real.store, preview: true } };
+    } catch { return null; }
+  }, [raw, demo]);
+
+  // clicar num item de exemplo (logo, banner, produto...) abre a etapa certa no painel
+  useEffect(() => {
+    const onClick = (e) => {
+      const el = e.target.closest && e.target.closest('[data-edit]');
+      if (!el) return;
+      e.preventDefault(); e.stopPropagation();
+      tell({ type: 'edit', step: el.getAttribute('data-edit') });
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
 
   // Destaca o bloco UMA vez por pedido do painel (ao abrir uma etapa), quando os dados já estão na tela.
   // Antes isso rodava de novo a cada letra digitada (dependia de "data").

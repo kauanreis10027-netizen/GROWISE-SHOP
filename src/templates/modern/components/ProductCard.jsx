@@ -50,6 +50,7 @@ export function ProductCard({ product }) {
         {img && <img src={img.url} alt={img.alt || product.name} loading="lazy" />}
         {alt && <img className="alt" src={alt.url} alt="" loading="lazy" />}
         <Labels product={product} />
+        {product.demo && <span className="ex-badge" data-edit="produtos" title="Produto de exemplo: some quando você coloca os seus na loja">Exemplo</span>}
       </Link>
       <div className="card-body">
         <Link to={href} className="card-name" data-testid="card-name">{product.name}</Link>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '../../../lib/router.jsx';
 import { useStore } from '../../../store/StoreContext.jsx';
 import { useCart } from '../../../cart/CartContext.jsx';
@@ -15,7 +15,7 @@ import { AuthPanel } from '../components/AuthPanel.jsx';
 // Pagamento online (Mercado Pago) entra na Etapa 6.
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const digits = (s) => String(s || '').replace(/\D/g, '');
-const maskPhone = (v) => { const d = digits(v).slice(0, 11); return d.length <= 2 ? d : d.length <= 7 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`; };
+const maskPhone = (v) => { let d = digits(v); if (d.length > 11 && d.startsWith('55')) d = d.slice(2); d = d.slice(0, 11); return d.length <= 2 ? d : d.length <= 7 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`; };
 const maskCep = (v) => { const d = digits(v).slice(0, 8); return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d; };
 const maskCpf = (v) => { const d = digits(v).slice(0, 11); return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); };
 
@@ -49,6 +49,7 @@ export function CheckoutPage() {
   const [sending, setSending] = useState(false);
   const [fail, setFail] = useState(null);
   const [cepMsg, setCepMsg] = useState('');
+  const cepRef = useRef(digits(saved.cep || ''));
   const clearErr = (k) => setErrs((x) => { if (!x[k]) return x; const n = { ...x }; delete n[k]; return n; });
   const set = (k) => (e) => { clearErr(k); setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })); };
 
@@ -61,7 +62,11 @@ export function CheckoutPage() {
     fetch(`https://viacep.com.br/ws/${d}/json/`).then((r) => r.json()).then((a) => {
       if (!alive) return;
       if (a.erro) { setCepMsg('CEP não encontrado. Confira ou preencha o endereço.'); return; }
-      setF((x) => ({ ...x, street: x.street || a.logradouro || '', district: x.district || a.bairro || '', city: a.localidade || x.city, uf: a.uf || x.uf }));
+      // CEP novo = endereço novo: troca rua, bairro, cidade e UF pelo que o CEP diz e limpa número/complemento antigos.
+      // Só mantém o que já estava se for o mesmo CEP salvo da última compra (o cliente pode ter corrigido algo).
+      const same = cepRef.current === d; cepRef.current = d;
+      setF((x) => same ? { ...x, street: x.street || a.logradouro || '', district: x.district || a.bairro || '', city: a.localidade || x.city, uf: a.uf || x.uf }
+        : { ...x, street: a.logradouro || '', district: a.bairro || '', city: a.localidade || x.city, uf: a.uf || x.uf, number: '', complement: '' });
       setErrs((x) => { const n = { ...x }; ['street', 'district', 'city', 'uf'].forEach((k) => delete n[k]); return n; });
       setCepMsg('');
     }).catch(() => alive && setCepMsg(''));

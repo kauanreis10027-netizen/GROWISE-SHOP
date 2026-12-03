@@ -13,6 +13,8 @@ import { CustomPage, FaqPage, InfoPage } from './pages/InfoPage.jsx';
 import { ContactPage } from './pages/ContactPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { AccountPage } from './pages/AccountPage.jsx';
+import { CheckoutPage } from './pages/CheckoutPage.jsx';
+import { OrderPage } from './pages/OrderPage.jsx';
 import { QuickBuyProvider } from './components/QuickBuy.jsx';
 import { CookieNotice } from './components/CookieNotice.jsx';
 import { INFO_PAGES } from './pages/infoPages.js';
@@ -26,6 +28,8 @@ function route(segments) {
   if (section === 'categoria' && a && segments.length === 3) return <CatalogPage key={a} categorySlug={a} />;
   if (section === 'produto' && a) return <ProductPage productId={a} />;
   if (section === 'carrinho' && segments.length === 2) return <CartPage />;
+  if (section === 'checkout' && segments.length === 2) return <CheckoutPage />;
+  if (section === 'pedido' && a && segments.length === 3) return <OrderPage key={a} token={a} />;
   if (section === 'contato' && segments.length === 2) return <ContactPage />;
   if (section === 'minha-conta' && segments.length === 2) return <AccountPage />;
   if (INFO_PAGES.some((p) => p.slug === section) && segments.length === 2) return <InfoPage page={section} />;

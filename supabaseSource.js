@@ -26,7 +26,7 @@ async function call(body) {
   const data = await res.json().catch(() => null);
   if (res.status === 404 && (data?.error === 'not_available' || data?.error === 'product_not_found')) return null;
   if (res.status === 404 && !data) throw new IntegrationPendingError('shop-public');
-  if (!res.ok || !data || data.ok === false) throw new Error(data?.message || `Falha ao carregar a loja (${res.status}).`);
+  if (!res.ok || !data || data.ok === false) throw Object.assign(new Error(data?.message || `Falha ao carregar a loja (${res.status}).`), { code: data?.error || null });
   return data.data;
 }
 
@@ -172,6 +172,15 @@ export const supabaseSource = {
     if (!/^[0-9a-f-]{36}$/i.test(productId)) return null;
     const raw = await call({ action: 'product', slug, product_id: productId });
     return raw ? mapProduct(raw) : null;
+  },
+  // Pedido (Etapa 5): o servidor recalcula preços e estoque e reserva o estoque; devolve { number, token, total }
+  async createOrder(slug, order) {
+    return call({ action: 'create_order', slug, order });
+  },
+  // Acompanhamento do pedido pelo código do link
+  async getOrder(slug, token) {
+    if (!/^[A-Za-z0-9]{24}$/.test(token || '')) return null;
+    try { const o = await call({ action: 'order', slug, token }); return o && { ...o, items: list(o.items).map((i) => ({ ...i, imageUrl: publicImageUrl(i.image_path) })) }; } catch (e) { if (e.code === 'order_not_found') return null; throw e; }
   },
   // Cupons só existem a partir da Etapa 5 (checkout). Até lá, a caixa de cupom não aparece.
   async validateCoupon() {

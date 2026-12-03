@@ -2,6 +2,10 @@ const base = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLin
 const solid = { fill: 'currentColor', viewBox: '0 0 24 24', 'aria-hidden': true };
 
 export const Icon = {
+  Box: (p) => <svg {...base} {...p}><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9Z" /><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9" /></svg>,
+  Lock: (p) => <svg {...base} {...p}><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg>,
+  Logout: (p) => <svg {...base} {...p}><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="M10 16l-4-4 4-4M6 12h10" /></svg>,
+  Chat: (p) => <svg {...base} {...p}><path d="M4 5h16v11H9l-5 4V5Z" /></svg>,
   Menu: (p) => <svg {...base} {...p}><path d="M4 7h16M4 12h16M4 17h16" /></svg>,
   Search: (p) => <svg {...base} {...p}><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>,
   User: (p) => <svg {...base} {...p}><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></svg>,

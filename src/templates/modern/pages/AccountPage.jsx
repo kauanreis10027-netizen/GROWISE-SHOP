@@ -7,6 +7,7 @@ import { formatPrice, whatsappLink } from '../../../lib/format.js';
 import { Crumbs } from '../components/ui.jsx';
 import { readJSON, writeJSON } from '../../../lib/storage.js';
 import { AuthPanel } from '../components/AuthPanel.jsx';
+import { Icon } from '../components/Icons.jsx';
 
 // Minha conta (Etapa 5.1): entrar/criar conta e ver todas as compras feitas nesta loja.
 const STATUS = {
@@ -73,7 +74,7 @@ function DeleteAccount() {
   );
 }
 
-const SECTIONS = [['pedidos', 'Meus pedidos', '📦'], ['dados', 'Meus dados', '👤'], ['endereco', 'Endereço de entrega', '📍'], ['seguranca', 'Privacidade e segurança', '🔒']];
+const SECTIONS = [['pedidos', 'Meus pedidos', 'Box'], ['dados', 'Meus dados', 'User'], ['endereco', 'Endereço de entrega', 'Pin'], ['seguranca', 'Privacidade e segurança', 'Lock']];
 
 const digits = (v) => String(v || '').replace(/\D/g, '');
 const maskPhone = (v) => { const d = digits(v).slice(0, 11); return d.length <= 2 ? d : d.length <= 7 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`; };
@@ -176,11 +177,11 @@ export function AccountPage() {
             <nav className="acc-menu" aria-label="Minha conta">
               {SECTIONS.map(([id, label, ic]) => (
                 <button key={id} type="button" className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)} data-testid={`acc-tab-${id}`}>
-                  <span aria-hidden="true">{ic}</span>{label}
+                  {(() => { const I = Icon[ic]; return <I className="acc-ic" />; })()}{label}
                 </button>
               ))}
-              {wa && <a href={wa} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">💬</span>Suporte pelo WhatsApp</a>}
-              <button type="button" className="acc-out" onClick={() => acc.logout()} data-testid="logout"><span aria-hidden="true">↩</span>Sair da conta</button>
+              {wa && <a href={wa} target="_blank" rel="noopener noreferrer"><Icon.WhatsApp className="acc-ic" />Suporte pelo WhatsApp</a>}
+              <button type="button" className="acc-out" onClick={() => acc.logout()} data-testid="logout"><Icon.Logout className="acc-ic" />Sair da conta</button>
             </nav>
           </aside>
           <section className="co-box acc-main">

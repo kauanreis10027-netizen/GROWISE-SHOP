@@ -204,7 +204,7 @@ export function CheckoutPage() {
               {methods.delivery && (
                 <label className={`co-opt${f.delivery === 'entrega' ? ' on' : ''}`}>
                   <input type="radio" name="delivery" value="entrega" checked={f.delivery === 'entrega'} onChange={set('delivery')} />
-                  <span><strong>Receber no meu endereço</strong><small>{f.delivery === 'entrega' && quote.ok ? `${quote.label}: ${quote.price > 0 ? formatPrice(quote.price) : 'grátis'}${quote.days ? ' · ' + quote.days : ''}` : 'Informe o CEP para ver o valor e o prazo.'}</small></span>
+                  <span><strong>Receber em casa</strong><small>{f.delivery === 'entrega' && quote.ok ? `${quote.label}: ${quote.price > 0 ? formatPrice(quote.price) : 'grátis'}${quote.days ? ' · ' + quote.days : ''}` : 'Informe o CEP para ver o valor e o prazo.'}</small></span>
                 </label>
               )}
               {methods.pickup && (

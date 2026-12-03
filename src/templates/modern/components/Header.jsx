@@ -21,7 +21,7 @@ function TopBar({ messages, example }) {
       <div className="wrap">
         {n > 1 && <button onClick={() => setI((i - 1 + n) % n)} aria-label="Mensagem anterior"><Icon.Left /></button>}
         <div className="adbar-msg" aria-live="polite">{messages[i % n]}</div>
-        {example && <ExampleChip edit="inicio" className="adbar-ex">Exemplo</ExampleChip>}
+        {example && <ExampleChip edit="inicio:avisos" className="adbar-ex">Exemplo</ExampleChip>}
         {n > 1 && <button onClick={() => setI((i + 1) % n)} aria-label="Próxima mensagem"><Icon.Right /></button>}
       </div>
     </div>

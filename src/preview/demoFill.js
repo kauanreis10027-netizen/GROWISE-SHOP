@@ -54,12 +54,12 @@ export function fillWithDemo(data, raw) {
 
   // banners
   if (!(store.banners || []).length && sectionVisible(raw, 'hero')) {
-    store.banners = tag(art.banners, 'inicio', 'Adicione seu banner ou vídeo');
-    store.sideBanners = tag(art.sideBanners, 'inicio', 'Banner lateral de exemplo');
+    store.banners = tag(art.banners, 'inicio:banners', 'Adicione seu banner ou vídeo');
+    if (!(store.sideBanners || []).length) store.sideBanners = tag(art.sideBanners, 'inicio:lateral', 'Adicione seu banner lateral');
     filled.push('banners');
   }
   if (!(store.promoBanners || []).length && sectionVisible(raw, 'promo_banners')) {
-    store.promoBanners = tag(art.promoBanners, 'inicio', 'Adicione sua imagem promocional');
+    store.promoBanners = tag(art.promoBanners, 'inicio:promo', 'Adicione sua imagem promocional');
     filled.push('promo');
   }
   if (!(store.trust || []).length && sectionVisible(raw, 'benefits')) {

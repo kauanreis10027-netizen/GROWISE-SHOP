@@ -51,6 +51,8 @@ const mapBanner = (b, i, prefix) => ({
   mobileImageUrl: publicImageUrl(b.mobileImagePath),
   // banner em vídeo (Etapa 4.2): vídeo + capa (primeiro quadro) para computador e, opcional, celular
   videoUrl: publicVideoUrl(b.videoPath),
+  videoW: Number(b.videoW) || 0,
+  videoH: Number(b.videoH) || 0,
   mobileVideoUrl: publicVideoUrl(b.mobileVideoPath),
   posterUrl: publicImageUrl(b.posterPath),
   mobilePosterUrl: publicImageUrl(b.mobilePosterPath),

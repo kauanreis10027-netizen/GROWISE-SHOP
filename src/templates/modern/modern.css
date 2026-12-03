@@ -591,3 +591,8 @@ button, input, select { font: inherit; color: inherit; }
 .ft-id .logo-video { height: 64px; max-height: 64px; }
 @media (max-width: 991px) { .logo-video { height: 34px; max-height: 34px; max-width: 150px; } .logo.round .logo-video { width: 52px; height: 52px; } }
 .ft-h4 { margin: 16px 0 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ft-muted); } .ft-chips { margin-top: 8px; }
+
+/* vídeo em pé num banner horizontal: centralizado, fundo com a capa desfocada */
+.slide-video-fit { position: relative; overflow: hidden; }
+.slide-video-fit .slide-video-bg { position: absolute; inset: -8%; width: 116%; height: 116%; object-fit: cover; filter: blur(28px) brightness(.55); transform: scale(1.05); }
+.slide-video-fit video { position: relative; display: block; height: 100%; width: auto; max-width: 100%; margin: 0 auto; object-fit: contain; }

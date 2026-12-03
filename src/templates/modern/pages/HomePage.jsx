@@ -33,6 +33,16 @@ function BannerVideo({ b, active, eager }) {
     if (play) { const p = v.play(); if (p && p.catch) p.catch(() => { /* navegador bloqueou: fica a capa */ }); } else v.pause();
   }, [play, still, src]);
   if (still) return poster ? <img src={poster} alt={b.alt || ''} loading={eager ? 'eager' : 'lazy'} /> : null;
+  const portrait = !mobile || !b.mobileVideoUrl ? (b.videoH > b.videoW * 1.05) : false;
+  if (portrait && !mobile) {
+    return (
+      <div className="slide-video slide-video-fit">
+        {poster && <img className="slide-video-bg" src={poster} alt="" aria-hidden="true" />}
+        <video ref={ref} src={near || eager ? src : undefined} poster={poster} muted loop playsInline autoPlay={eager}
+          preload={eager ? 'auto' : 'none'} disablePictureInPicture disableRemotePlayback controls={false} aria-label={b.alt || undefined} data-testid="hero-video" />
+      </div>
+    );
+  }
   return (
     <video ref={ref} className="slide-video" src={near || eager ? src : undefined} poster={poster} muted loop playsInline autoPlay={eager}
       preload={eager ? 'auto' : 'none'} disablePictureInPicture disableRemotePlayback controls={false} aria-label={b.alt || undefined} data-testid="hero-video"
@@ -48,8 +58,8 @@ function BannerSlider({ banners }) {
   const touch = useRef(null);
   useEffect(() => {
     if (n < 2 || paused) return undefined;
-    // imagens: 3 s cada; slide com vídeo fica o tempo de uma volta do vídeo (entre 6 e 15 s)
-    const t = setTimeout(() => setI((x) => (x + 1) % n), banners[i]?.videoUrl ? 9000 : 3000);
+    // troca automática a cada 10 s; as setas e as bolinhas continuam funcionando
+    const t = setTimeout(() => setI((x) => (x + 1) % n), 10000); // 10 s por banner (imagem ou vídeo)
     return () => clearTimeout(t);
   }, [n, paused, i, banners]);
   const go = (d) => setI((x) => (x + d + n) % n);
@@ -100,7 +110,7 @@ function Banners({ banners, side }) {
           {side && (
             <StoreLink href={side.href} className="side-banner" data-testid="side-banner">
               <img src={side.imageUrl} alt={side.alt || ''} />
-              {side.example && <ExampleChip edit={side.example.edit}>Exemplo</ExampleChip>}
+              {side.example && <ExampleChip edit={side.example.edit}>Exemplo · {side.example.label}</ExampleChip>}
             </StoreLink>
           )}
         </div>

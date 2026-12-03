@@ -77,6 +77,10 @@ export function OrderPage({ token }) {
   const at = (k) => (o.events || []).filter((e) => e.status === k).map((e) => e.at).pop();
   const help = whatsappLink(s.contact?.whatsapp, `Olá! Tenho uma dúvida sobre o meu pedido nº ${o.number} na loja virtual.`);
   const deadline = o.status === 'novo' && o.reserved_until ? when(o.reserved_until) : null;
+  // pago: o cliente avisa a loja pelo WhatsApp com um toque (o pagamento já foi confirmado pelo servidor; isto só agiliza o envio)
+  const pageUrl = typeof window !== 'undefined' ? window.location.href.split('?')[0] : '';
+  const confirmWa = o.status === 'pago' ? whatsappLink(s.contact?.whatsapp,
+    `Olá! Acabei de comprar na ${s.name}: pedido nº ${o.number}, pagamento aprovado (${formatPrice(Number(o.total))}).${o.delivery_method === 'retirada' ? ' Vou retirar na loja.' : ''} Acompanhar: ${pageUrl}`) : null;
 
   return (
     <div className="wrap order-page" data-testid="order-page">
@@ -130,16 +134,25 @@ export function OrderPage({ token }) {
               {payErr && <div className="notice error">{payErr}</div>}
             </div>
           )}
+          {confirmWa && (
+            <div className="order-paid" data-testid="order-paid">
+              <strong>Pagamento aprovado!</strong>
+              <p>A loja já recebeu seu pedido. Para agilizar a separação e o envio, confirme sua compra com a loja pelo WhatsApp.</p>
+              <a className="btn block co-submit" href={confirmWa} target="_blank" rel="noopener noreferrer" data-testid="order-confirm-wa"><Icon.WhatsApp /> Confirmar compra no WhatsApp</a>
+            </div>
+          )}
           {deadline && <p className="order-note">Os produtos estão reservados para você até <b>{deadline}</b>. Depois disso, se o pagamento não for confirmado, o pedido é cancelado automaticamente.</p>}
           {o.tracking_code && (
             <div className="order-track" data-testid="order-tracking">
               <span>Código de rastreio</span>
               <strong>{o.tracking_code}</strong>
-              {/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(o.tracking_code) && <a href={`https://rastreamento.correios.com.br/app/index.php?objeto=${o.tracking_code}`} target="_blank" rel="noopener noreferrer">Rastrear nos Correios</a>}
+              {/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(o.tracking_code)
+                ? <a href={`https://rastreamento.correios.com.br/app/index.php?objeto=${o.tracking_code}`} target="_blank" rel="noopener noreferrer">Rastrear nos Correios</a>
+                : <a href={`https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(o.tracking_code)}`} target="_blank" rel="noopener noreferrer">Rastrear entrega</a>}
             </div>
           )}
           <p className="order-note">{o.delivery_method === 'retirada' ? 'Retirada na loja' : `${o.shipping_label || 'Entrega'} em ${[o.city, o.uf].filter(Boolean).join(' - ')}`}{o.shipping_days ? ` · prazo: ${o.shipping_days}` : ''}.</p>
-          {help && <a className="btn outline block" href={help} target="_blank" rel="noopener noreferrer" data-testid="order-help"><Icon.WhatsApp /> Suporte pelo WhatsApp</a>}
+          {help && !confirmWa && <a className="btn outline block" href={help} target="_blank" rel="noopener noreferrer" data-testid="order-help"><Icon.WhatsApp /> Suporte pelo WhatsApp</a>}
         </section>
 
         <section className="co-box co-summary">

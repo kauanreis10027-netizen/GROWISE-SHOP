@@ -773,3 +773,10 @@ button, input, select { font: inherit; color: inherit; }
 .co-ship-opt > span { flex: 1; }
 .co-ship-opt > b { font-size: 14px; white-space: nowrap; }
 .co-ship-t { font-size: 13px; font-weight: 700; }
+
+/* pedido pago: confirmar compra com a loja pelo WhatsApp */
+.order-paid { margin-top: 16px; padding: 16px; border-radius: 12px; background: #ecfdf3; border: 1px solid #a6f4c5; }
+.order-paid strong { display: block; color: #05603a; font-size: 16px; }
+.order-paid p { margin: 6px 0 12px; color: #054f31; font-size: 14px; line-height: 1.45; }
+.order-paid .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: #16a34a; border-color: #16a34a; color: #fff; }
+.order-paid .btn svg { width: 18px; height: 18px; }

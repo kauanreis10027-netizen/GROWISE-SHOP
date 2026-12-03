@@ -16,6 +16,12 @@ import { AuthPanel } from '../components/AuthPanel.jsx';
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const digits = (s) => String(s || '').replace(/\D/g, '');
 const maskPhone = (v) => { let d = digits(v); if (d.length > 11 && d.startsWith('55')) d = d.slice(2); d = d.slice(0, 11); return d.length <= 2 ? d : d.length <= 7 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`; };
+const cpfOk = (v) => {
+  const d = String(v).replace(/\D/g, '');
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  const dv = (n) => { let t = 0; for (let i = 0; i < n; i++) t += Number(d[i]) * (n + 1 - i); const r = (t * 10) % 11; return r === 10 ? 0 : r; };
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+};
 const maskCep = (v) => { const d = digits(v).slice(0, 8); return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d; };
 const maskCpf = (v) => { const d = digits(v).slice(0, 11); return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); };
 
@@ -69,6 +75,8 @@ export function CheckoutPage() {
         : { ...x, street: a.logradouro || '', district: a.bairro || '', city: a.localidade || x.city, uf: a.uf || x.uf, number: '', complement: '' });
       setErrs((x) => { const n = { ...x }; ['street', 'district', 'city', 'uf'].forEach((k) => delete n[k]); return n; });
       setCepMsg('');
+      // endereço preenchido pelo CEP: leva o cliente direto ao que falta (número; ou a rua, se o CEP for da cidade toda)
+      if (!same) setTimeout(() => document.querySelector(`.co-form input[name="${a.logradouro ? 'number' : 'street'}"], input[name="${a.logradouro ? 'number' : 'street'}"]`)?.focus(), 50);
     }).catch(() => alive && setCepMsg(''));
     return () => { alive = false; };
   }, [f.cep, f.delivery]);
@@ -134,7 +142,9 @@ export function CheckoutPage() {
     if (f.name.trim().length < 3 || !f.name.trim().includes(' ')) e.name = 'Informe nome e sobrenome.';
     if (![10, 11].includes(digits(f.phone).length)) e.phone = 'Informe o WhatsApp com DDD.';
     if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) e.email = 'E-mail inválido.';
-    if (f.cpf && digits(f.cpf).length !== 11) e.cpf = 'CPF precisa ter 11 números.';
+    const needCpf = meOn && f.delivery === 'entrega';   // transportadora exige o CPF do destinatário (envio sem nota fiscal)
+    if (needCpf && !digits(f.cpf)) e.cpf = 'Informe seu CPF: a transportadora exige para enviar.';
+    else if (f.cpf && !cpfOk(f.cpf)) e.cpf = 'CPF inválido. Confira os números.';
     if (f.delivery === 'entrega') {
       if (digits(f.cep).length !== 8) e.cep = 'CEP inválido.';
       if (f.street.trim().length < 2) e.street = 'Informe a rua.';
@@ -222,7 +232,7 @@ export function CheckoutPage() {
               {acc.loggedIn
                 ? <label className="co-field"><span>E-mail da conta</span><input name="email" value={f.email} readOnly /></label>
                 : field('email', 'E-mail (opcional)', { attrs: { type: 'email', autoComplete: 'email', maxLength: 160 } })}
-              {field('cpf', 'CPF (opcional, para nota fiscal)', { mask: maskCpf, attrs: { inputMode: 'numeric' } })}
+              {field('cpf', meOn && f.delivery === 'entrega' ? 'CPF (exigido pela transportadora)' : 'CPF (opcional)', { mask: maskCpf, attrs: { inputMode: 'numeric' } })}
             </div>
           </section>
 

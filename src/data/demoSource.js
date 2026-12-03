@@ -36,5 +36,7 @@ export const demoSource = {
     async resetRequest() { throw Object.assign(new Error('Na loja de demonstração não há envio de e-mail.'), { code: 'demo' }); },
     async resetConfirm() { throw Object.assign(new Error('Na loja de demonstração não há envio de e-mail.'), { code: 'demo' }); },
     async remove() { return null; },
+    async update(slug, session, f) { return { account: { name: f.name, first_name: String(f.name).split(' ')[0], phone: f.phone || null, demo: true } }; },
+    async changePassword() { return { ok: true }; },
   },
 };

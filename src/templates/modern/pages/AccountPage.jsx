@@ -75,18 +75,61 @@ function DeleteAccount() {
 
 const SECTIONS = [['pedidos', 'Meus pedidos', '📦'], ['dados', 'Meus dados', '👤'], ['endereco', 'Endereço de entrega', '📍'], ['seguranca', 'Privacidade e segurança', '🔒']];
 
+const digits = (v) => String(v || '').replace(/\D/g, '');
+const maskPhone = (v) => { const d = digits(v).slice(0, 11); return d.length <= 2 ? d : d.length <= 7 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`; };
+
 function Profile() {
   const acc = useAccount();
   const a = acc.account;
-  const phone = String(a.phone || '').replace(/^55(?=\d{10,11}$)/, '');
-  const fmt = phone.length === 11 ? `(${phone.slice(0, 2)}) ${phone.slice(2, 7)}-${phone.slice(7)}` : phone.length === 10 ? `(${phone.slice(0, 2)}) ${phone.slice(2, 6)}-${phone.slice(6)}` : '';
+  const [f, setF] = useState(() => ({ name: a.name || '', phone: maskPhone(String(a.phone || '').replace(/^55(?=\d{10,11}$)/, '')) }));
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function save(e) {
+    e.preventDefault(); setMsg(null);
+    if (f.name.trim().length < 3 || !f.name.trim().includes(' ')) return setMsg({ t: 'error', x: 'Informe nome e sobrenome.' });
+    if (f.phone && ![10, 11].includes(digits(f.phone).length)) return setMsg({ t: 'error', x: 'Informe o WhatsApp com DDD (ou deixe em branco).' });
+    setBusy(true);
+    try { await acc.update({ name: f.name.trim(), phone: f.phone ? '55' + digits(f.phone) : '' }); setMsg({ t: 'info', x: 'Dados salvos.' }); }
+    catch (err) { if (err.code === 'session_invalid') acc.expired(); setMsg({ t: 'error', x: err.message }); }
+    setBusy(false);
+  }
   return (
-    <dl className="acc-dl" data-testid="account-profile">
-      <div><dt>Nome</dt><dd>{a.name}</dd></div>
-      <div><dt>E-mail</dt><dd>{a.email}</dd></div>
-      <div><dt>WhatsApp</dt><dd>{fmt || <span className="muted">Ainda não informado — ele é salvo no seu próximo pedido.</span>}</dd></div>
-      {a.since && <div><dt>Cliente desde</dt><dd>{day(a.since)}</dd></div>}
-    </dl>
+    <form className="acc-form" onSubmit={save} noValidate data-testid="account-profile">
+      <label className="co-field"><span>Nome completo</span><input value={f.name} maxLength={120} autoComplete="name" onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+      <label className="co-field"><span>E-mail (não dá para trocar)</span><input value={a.email} readOnly /></label>
+      <label className="co-field"><span>WhatsApp com DDD</span><input value={f.phone} inputMode="tel" autoComplete="tel-national" placeholder="(27) 99999-9999" onChange={(e) => setF({ ...f, phone: maskPhone(e.target.value) })} /></label>
+      {a.since && <p className="muted small">Cliente desde {day(a.since)}</p>}
+      {msg && <div className={`notice ${msg.t}`} role="status">{msg.x}</div>}
+      <button type="submit" className="btn" disabled={busy} data-testid="profile-save">{busy ? 'Salvando…' : 'Salvar alterações'}</button>
+    </form>
+  );
+}
+
+function ChangePassword() {
+  const acc = useAccount();
+  const [f, setF] = useState({ cur: '', pw: '', pw2: '' });
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function save(e) {
+    e.preventDefault(); setMsg(null);
+    if (!f.cur) return setMsg({ t: 'error', x: 'Digite a senha atual.' });
+    if (f.pw.length < 8) return setMsg({ t: 'error', x: 'A nova senha precisa ter pelo menos 8 caracteres.' });
+    if (f.pw !== f.pw2) return setMsg({ t: 'error', x: 'As duas senhas novas não são iguais.' });
+    setBusy(true);
+    try { await acc.changePassword(f.cur, f.pw); setF({ cur: '', pw: '', pw2: '' }); setMsg({ t: 'info', x: 'Senha trocada. Os outros aparelhos foram desconectados.' }); }
+    catch (err) { if (err.code === 'session_invalid') acc.expired(); setMsg({ t: 'error', x: err.message }); }
+    setBusy(false);
+  }
+  const inp = (k, label, auto) => <label className="co-field"><span>{label}</span><input type="password" value={f[k]} maxLength={72} autoComplete={auto} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>;
+  return (
+    <form className="acc-form" onSubmit={save} noValidate data-testid="change-password">
+      <h2 className="acc-h2">Trocar senha</h2>
+      {inp('cur', 'Senha atual', 'current-password')}
+      {inp('pw', 'Nova senha (mínimo 8 caracteres)', 'new-password')}
+      {inp('pw2', 'Repita a nova senha', 'new-password')}
+      {msg && <div className={`notice ${msg.t}`} role="status">{msg.x}</div>}
+      <button type="submit" className="btn" disabled={busy} data-testid="password-save">{busy ? 'Salvando…' : 'Trocar senha'}</button>
+    </form>
   );
 }
 
@@ -148,7 +191,7 @@ export function AccountPage() {
             {tab === 'seguranca' && (
               <div className="acc-sec">
                 <p>Sua senha é guardada criptografada e a conta é bloqueada por 15 minutos depois de 5 tentativas erradas.</p>
-                <p>Para trocar a senha, saia da conta e use <b>“Esqueci minha senha”</b> na tela de login.</p>
+                <ChangePassword />
                 <p>Veja como usamos seus dados na <Link to={store.path('privacidade')}>Política de privacidade</Link>.</p>
                 <DeleteAccount />
               </div>

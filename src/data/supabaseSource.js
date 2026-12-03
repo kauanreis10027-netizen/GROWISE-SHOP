@@ -195,6 +195,8 @@ export const supabaseSource = {
     resetRequest: (slug, email) => call({ action: 'reset_request', slug, email }),
     resetConfirm: (slug, email, code, password) => call({ action: 'reset_confirm', slug, email, code, password }),
     remove: (slug, session, password) => call({ action: 'delete_account', slug, session, password }),
+    update: (slug, session, f) => call({ action: 'update_profile', slug, session, name: f.name, phone: f.phone || undefined }),
+    changePassword: (slug, session, current, password) => call({ action: 'change_password', slug, session, current, password }),
   },
   // Acompanhamento do pedido pelo código do link
   // Etapa 6: pagamento no Mercado Pago (o servidor cria o checkout e confere o pagamento na API do Mercado Pago)

@@ -756,3 +756,7 @@ button, input, select { font: inherit; color: inherit; }
 .order-pay { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-soft); }
 .order-pay small { font-size: 12px; color: var(--c-muted); }
 .order-pay .order-mp { color: var(--c-text); }
+.acc-form { display: grid; gap: 12px; max-width: 460px; }
+.acc-form .btn { justify-self: start; }
+.acc-h2 { font-size: 16px; margin: 6px 0 0; }
+.acc-sec { display: grid; gap: 14px; }

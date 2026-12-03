@@ -39,6 +39,8 @@ export function AccountProvider({ children }) {
     async resetConfirm(email, code, password) { const r = await api.resetConfirm(store.slug, email.trim(), code.trim(), password); save({ session: r.session, account: r.account }); return r.account; },
     async logout() { const s = state.session; save(EMPTY); if (s && s !== 'demo') await api.logout(store.slug, s); },
     async orders() { return state.session ? api.orders(store.slug, state.session) : []; },
+    async update(f) { const r = await api.update(store.slug, state.session, f); save({ session: state.session, account: { ...state.account, ...r.account } }); return r.account; },
+    async changePassword(current, password) { return api.changePassword(store.slug, state.session, current, password); },
     async remove(password) { await api.remove(store.slug, state.session, password); save(EMPTY); },
     expired() { save(EMPTY); },   // o servidor respondeu "sessão terminou" em outra tela
   }), [api, checking, state, store.slug, save]);

@@ -723,3 +723,33 @@ button, input, select { font: inherit; color: inherit; }
 .acc-delbox { display: grid; gap: 10px; border: 1px solid #e0b4b4; border-radius: 8px; padding: 12px; font-size: 13px; }
 @media (max-width: 860px) { .acc-grid { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .acc-order { grid-template-columns: 44px minmax(0, 1fr); } .acc-o-side { grid-column: 2; justify-items: start; grid-auto-flow: column; justify-content: start; align-items: center; } }
+
+/* ===== Minha conta: menu lateral ===== */
+.acc-grid { grid-template-columns: 280px minmax(0, 1fr); }
+.acc-side { display: grid; gap: 12px; position: sticky; top: 90px; }
+.acc-hello { display: flex; gap: 12px; align-items: center; border: 1px solid var(--c-line); border-radius: 10px; padding: 14px; background: var(--c-soft); }
+.acc-hello span:last-child { display: grid; min-width: 0; }
+.acc-hello small { color: var(--c-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--c-primary); color: var(--c-bg); display: grid; place-items: center; font-weight: 700; font-size: 18px; }
+.acc-menu { display: grid; border: 1px solid var(--c-line); border-radius: 10px; overflow: hidden; }
+.acc-menu > * { display: flex; gap: 10px; align-items: center; padding: 13px 14px; background: var(--c-bg); border: 0; border-bottom: 1px solid var(--c-line); font: inherit; font-size: 14px; color: var(--c-text); text-align: left; cursor: pointer; text-decoration: none; }
+.acc-menu > *:last-child { border-bottom: 0; }
+.acc-menu > *:hover { background: var(--c-soft); }
+.acc-menu .on { background: var(--c-soft); font-weight: 700; box-shadow: inset 3px 0 0 var(--c-primary); }
+.acc-menu .acc-out { color: #b42318; }
+.acc-h1 { font-family: var(--font-head); font-size: 22px; margin: 0; }
+.acc-main { min-height: 280px; align-content: start; }
+.acc-dl { margin: 0; display: grid; gap: 0; }
+.acc-dl > div { display: grid; grid-template-columns: 150px 1fr; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--c-line); font-size: 14px; }
+.acc-dl dt { color: var(--c-muted); }
+.acc-dl dd { margin: 0; overflow-wrap: anywhere; }
+.acc-addr p, .acc-sec p { margin: 0 0 10px; font-size: 14px; line-height: 1.55; }
+.acc-sec a, .acc-addr .link { text-decoration: underline; }
+@media (max-width: 860px) {
+  .acc-grid { grid-template-columns: 1fr; }
+  .acc-side { position: static; }
+  .acc-menu { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; }
+  .acc-menu > * { border-bottom: 0; border-right: 1px solid var(--c-line); white-space: nowrap; }
+  .acc-menu .on { box-shadow: inset 0 -3px 0 var(--c-primary); }
+  .acc-dl > div { grid-template-columns: 1fr; gap: 2px; }
+}

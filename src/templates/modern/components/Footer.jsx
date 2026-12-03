@@ -120,9 +120,9 @@ export function Footer() {
             <ul className="ft-contact">
               <li><Icon.Shield /><span>Site protegido com conexão segura (HTTPS)</span></li>
               {viaWhatsApp
-                ? <li><Icon.Card /><span>Pagamento e entrega combinados com a loja</span></li>
-                : <li><Icon.Card /><span>Pagamento processado por intermediador seguro</span></li>}
-              {s.shipping?.freeShippingAbove > 0 && <li><Icon.Truck /><span>Frete grátis acima de {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(s.shipping.freeShippingAbove)}</span></li>}
+                ? <li><Icon.Card /><span>Seus dados protegidos conforme a LGPD</span></li>
+                : <li><Icon.Card /><span>Pagamento por Pix ou cartão no Mercado Pago</span></li>}
+              {(Number(s.shippingTable?.freeAbove) || s.shipping?.freeShippingAbove) > 0 && <li><Icon.Truck /><span>Frete grátis acima de {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(s.shippingTable?.freeAbove) || s.shipping.freeShippingAbove)}</span></li>}
             </ul>
             {methods.length > 0 && <><h4 className="ft-h4">Meios de pagamento</h4><div className="chips ft-chips">{methods.map((m) => <span key={m} className="chip-pay">{PAY_LABELS[m]}</span>)}</div></>}
             {carriers.length > 0 && <><h4 className="ft-h4">Meios de envio</h4><div className="chips ft-chips">{carriers.map((m) => <span key={m} className="chip-pay">{m}</span>)}</div></>}

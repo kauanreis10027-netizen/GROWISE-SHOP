@@ -108,7 +108,7 @@ export function CartPanel({ onNavigate }) {
       <div className="totals">
         <div className="line"><span>Subtotal (sem frete)</span><strong data-testid="cart-subtotal">{formatPrice(cart.subtotal)}</strong></div>
         {cart.discount > 0 && <div className="line"><span>Desconto do cupom</span><strong data-testid="cart-discount">- {formatPrice(cart.discount)}</strong></div>}
-        <div className="line"><span>Frete</span>{cart.shippingOption ? <strong data-testid="cart-shipping">{cart.shipping === 0 ? 'Grátis' : formatPrice(cart.shipping)}</strong> : <span className="muted">{viaWhatsApp && !hasShipping ? 'Combinado com a loja' : 'Calcule para ver'}</span>}</div>
+        <div className="line"><span>Frete</span>{cart.shippingOption ? <strong data-testid="cart-shipping">{cart.shipping === 0 ? 'Grátis' : formatPrice(cart.shipping)}</strong> : <span className="muted">{orders ? 'Calculado no checkout' : viaWhatsApp && !hasShipping ? 'Combinado com a loja' : 'Calcule para ver'}</span>}</div>
         <div className="line total"><span>Total:</span><span data-testid="cart-total">{formatPrice(cart.total)}</span></div>
         {cart.pixTotal != null && <div className="pix" data-testid="cart-pix">Ou {formatPrice(cart.pixTotal)} com Pix</div>}
         {inst && <div className="pix" style={{ fontWeight: 400 }}>ou {inst.count} x de {formatPrice(inst.value)} sem juros</div>}
@@ -119,7 +119,7 @@ export function CartPanel({ onNavigate }) {
         ) : orders ? (
           <>
             <Link to={store.path('checkout')} className="btn block" onClick={onNavigate} data-testid="checkout">Finalizar pedido</Link>
-            {store.store.contact?.whatsapp && <a className="link cart-help" href={whatsappLink(store.store.contact.whatsapp, 'Olá! Tenho uma dúvida antes de fazer meu pedido na loja virtual.')} target="_blank" rel="noopener noreferrer" data-testid="cart-help"><Icon.WhatsApp /> Tirar dúvidas pelo WhatsApp</a>}
+            {store.store.contact?.whatsapp && <a className="link cart-help" href={whatsappLink(store.store.contact.whatsapp, 'Olá! Tenho uma dúvida antes de fazer meu pedido na loja virtual.')} target="_blank" rel="noopener noreferrer" data-testid="cart-help"><Icon.WhatsApp /> Suporte pelo WhatsApp</a>}
           </>
         ) : viaWhatsApp ? (
           waOrder ? (

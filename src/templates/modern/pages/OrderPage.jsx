@@ -59,7 +59,7 @@ export function OrderPage({ token }) {
           <span className="ok"><Icon.Check /></span>
           <div>
             <h1>Pedido nº {o.number} recebido!</h1>
-            <p>Obrigado, {o.first_name}. A loja vai falar com você pelo WhatsApp para confirmar o frete e o pagamento. Guarde este link para acompanhar o pedido.</p>
+            <p>Obrigado, {o.first_name}! Seus produtos estão reservados. Este pedido também fica em “Minha conta”, onde você acompanha cada etapa.</p>
           </div>
         </div>
       )}
@@ -90,8 +90,8 @@ export function OrderPage({ token }) {
               {/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(o.tracking_code) && <a href={`https://rastreamento.correios.com.br/app/index.php?objeto=${o.tracking_code}`} target="_blank" rel="noopener noreferrer">Rastrear nos Correios</a>}
             </div>
           )}
-          <p className="order-note">{o.delivery_method === 'retirada' ? 'Retirada na loja.' : `Entrega em ${[o.city, o.uf].filter(Boolean).join(' - ')}.`}</p>
-          {help && <a className="btn outline block" href={help} target="_blank" rel="noopener noreferrer" data-testid="order-help"><Icon.WhatsApp /> Tirar dúvidas com a loja</a>}
+          <p className="order-note">{o.delivery_method === 'retirada' ? 'Retirada na loja' : `${o.shipping_label || 'Entrega'} em ${[o.city, o.uf].filter(Boolean).join(' - ')}`}{o.shipping_days ? ` · prazo: ${o.shipping_days}` : ''}.</p>
+          {help && <a className="btn outline block" href={help} target="_blank" rel="noopener noreferrer" data-testid="order-help"><Icon.WhatsApp /> Suporte pelo WhatsApp</a>}
         </section>
 
         <section className="co-box co-summary">
@@ -106,7 +106,7 @@ export function OrderPage({ token }) {
             ))}
           </ul>
           <div className="co-line"><span>Produtos</span><span>{formatPrice(Number(o.items_total))}</span></div>
-          <div className="co-line"><span>Frete</span><span>{Number(o.shipping_total) > 0 ? formatPrice(Number(o.shipping_total)) : o.delivery_method === 'retirada' ? 'Grátis (retirada)' : 'A combinar'}</span></div>
+          <div className="co-line"><span>Frete</span><span>{Number(o.shipping_total) > 0 ? formatPrice(Number(o.shipping_total)) : 'Grátis'}</span></div>
           <div className="co-line co-total"><span>Total</span><strong data-testid="order-total">{formatPrice(Number(o.total))}</strong></div>
           <p className="order-note">Feito em {when(o.created_at)}</p>
         </section>

@@ -6,12 +6,13 @@ import { usePageMeta } from '../../../lib/seo.js';
 import { formatPrice } from '../../../lib/format.js';
 import { writeJSON, readJSON } from '../../../lib/storage.js';
 import { Crumbs } from '../components/ui.jsx';
+import { quoteShipping, shippingMethods } from '../../../lib/shipping.js';
 import { useAccount } from '../../../account/AccountContext.jsx';
 import { AuthPanel } from '../components/AuthPanel.jsx';
 
-// Checkout da loja (Etapa 5). O navegador só manda o que o cliente escolheu (variantes e quantidades) e os dados dele;
-// preço, estoque e total são recalculados e o estoque é reservado NO SERVIDOR. Pagamento online entra na Etapa 6:
-// até lá, nada é cobrado aqui e a loja combina o pagamento com o cliente.
+// Checkout da loja (Etapas 5 e 5.2). O navegador só manda o que o cliente escolheu (variantes, quantidades, entrega)
+// e os dados dele; preço, frete (tabela da loja), estoque e total são recalculados NO SERVIDOR, que reserva o estoque.
+// Pagamento online (Mercado Pago) entra na Etapa 6.
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const digits = (s) => String(s || '').replace(/\D/g, '');
 const maskPhone = (v) => { const d = digits(v).slice(0, 11); return d.length <= 2 ? d : d.length <= 7 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`; };
@@ -32,6 +33,12 @@ export function CheckoutPage() {
     district: saved.district || '', city: saved.city || '', uf: saved.uf || '', notes: '', terms: false,
   });
   const [errs, setErrs] = useState({});
+  // se a loja só tem uma forma de entrega, já vem marcada
+  useEffect(() => {
+    const m = shippingMethods(s.shippingTable);
+    if (!m.delivery && m.pickup) setF((x) => (x.delivery === 'entrega' ? { ...x, delivery: 'retirada' } : x));
+    if (m.delivery && !m.pickup) setF((x) => (x.delivery === 'retirada' ? { ...x, delivery: 'entrega' } : x));
+  }, [s.shippingTable]);
   // cliente logado: nome, e-mail e WhatsApp vêm da conta (ele pode ajustar o nome e o WhatsApp)
   useEffect(() => {
     const a = acc.account;
@@ -115,6 +122,9 @@ export function CheckoutPage() {
       if (f.city.trim().length < 2) e.city = 'Informe a cidade.';
       if (!UFS.includes(f.uf)) e.uf = 'Escolha o estado.';
     }
+    if (f.delivery === 'entrega' && !methods.delivery) e.delivery = 'Esta loja ainda não faz entregas. Escolha retirar na loja.';
+    else if (f.delivery === 'entrega' && !e.uf && !quote.ok) e.uf = 'A loja ainda não entrega neste endereço.';
+    if (f.delivery === 'retirada' && !methods.pickup) e.delivery = 'Esta loja não tem retirada no local.';
     if (!f.terms) e.terms = 'É preciso aceitar os termos para fazer o pedido.';
     return e;
   }
@@ -161,6 +171,9 @@ export function CheckoutPage() {
     </label>
   );
   const pickup = s.contact?.address;
+  const methods = shippingMethods(s.shippingTable);
+  const quote = quoteShipping(s.shippingTable, f.delivery, f.uf, f.city, cart.subtotal);
+  const shipPrice = quote.ok ? quote.price : 0;
 
   return (
     <div className="wrap co" data-testid="checkout-page">
@@ -186,16 +199,23 @@ export function CheckoutPage() {
 
           <section className="co-box">
             <h2><b>2</b> Entrega</h2>
+            {!methods.delivery && !methods.pickup && <div className="notice error">Esta loja ainda não configurou as formas de entrega.</div>}
             <div className="co-options" role="radiogroup">
-              <label className={`co-opt${f.delivery === 'entrega' ? ' on' : ''}`}>
-                <input type="radio" name="delivery" value="entrega" checked={f.delivery === 'entrega'} onChange={set('delivery')} />
-                <span><strong>Receber no meu endereço</strong><small>O valor e o prazo do frete são confirmados pela loja.</small></span>
-              </label>
-              <label className={`co-opt${f.delivery === 'retirada' ? ' on' : ''}`}>
-                <input type="radio" name="delivery" value="retirada" checked={f.delivery === 'retirada'} onChange={set('delivery')} />
-                <span><strong>Retirar na loja</strong><small>{pickup || 'A loja informa o endereço e o horário.'}</small></span>
-              </label>
+              {methods.delivery && (
+                <label className={`co-opt${f.delivery === 'entrega' ? ' on' : ''}`}>
+                  <input type="radio" name="delivery" value="entrega" checked={f.delivery === 'entrega'} onChange={set('delivery')} />
+                  <span><strong>Receber no meu endereço</strong><small>{f.delivery === 'entrega' && quote.ok ? `${quote.label}: ${quote.price > 0 ? formatPrice(quote.price) : 'grátis'}${quote.days ? ' · ' + quote.days : ''}` : 'Informe o CEP para ver o valor e o prazo.'}</small></span>
+                </label>
+              )}
+              {methods.pickup && (
+                <label className={`co-opt${f.delivery === 'retirada' ? ' on' : ''}`}>
+                  <input type="radio" name="delivery" value="retirada" checked={f.delivery === 'retirada'} onChange={set('delivery')} />
+                  <span><strong>Retirar na loja · grátis</strong><small>{[pickup, s.shippingTable?.pickup?.days].filter(Boolean).join(' · ') || 'Endereço e horário no acompanhamento do pedido.'}</small></span>
+                </label>
+              )}
             </div>
+            <E k="delivery" />
+            {f.delivery === 'entrega' && f.uf && f.city && !quote.ok && <div className="notice error" data-testid="no-delivery">A loja ainda não entrega em {f.city}/{f.uf}.{methods.pickup ? ' Você pode escolher retirar na loja.' : ''}</div>}
             {f.delivery === 'entrega' && (
               <>
                 <div className="co-row co-row-cep">
@@ -226,8 +246,8 @@ export function CheckoutPage() {
           <section className="co-box">
             <h2><b>3</b> Pagamento</h2>
             <div className="co-pay" data-testid="checkout-payment">
-              <strong>Nada é cobrado agora.</strong>
-              <span>Depois que você enviar o pedido, a loja confirma o frete e combina o pagamento com você pelo WhatsApp (Pix, cartão ou outra forma aceita). Seus produtos ficam <b>reservados por 72 horas</b>.</span>
+              <strong>Pix ou cartão, pelo Mercado Pago</strong>
+              <span>O pagamento online desta loja está em ativação. Ao fazer o pedido, seus produtos ficam <b>reservados por 72 horas</b> e o pagamento aparece no acompanhamento do pedido.</span>
             </div>
           </section>
         </div>
@@ -245,8 +265,8 @@ export function CheckoutPage() {
               ))}
             </ul>
             <div className="co-line"><span>Produtos</span><span>{formatPrice(cart.subtotal)}</span></div>
-            <div className="co-line"><span>Frete</span><span>{f.delivery === 'retirada' ? 'Grátis (retirada)' : 'A combinar'}</span></div>
-            <div className="co-line co-total"><span>Total</span><strong data-testid="checkout-total">{formatPrice(cart.subtotal)}{f.delivery === 'entrega' ? ' + frete' : ''}</strong></div>
+            <div className="co-line"><span>Frete</span><span data-testid="checkout-shipping">{f.delivery === 'retirada' ? 'Grátis (retirada)' : quote.ok ? (quote.price > 0 ? formatPrice(quote.price) : 'Grátis') : 'Informe o CEP'}</span></div>
+            <div className="co-line co-total"><span>Total</span><strong data-testid="checkout-total">{formatPrice(cart.subtotal + shipPrice)}</strong></div>
             <label className={`co-terms${errs.terms ? ' bad' : ''}`}>
               <input type="checkbox" name="terms" checked={f.terms} onChange={set('terms')} />
               <span>Li e aceito os <Link to={store.path('termos-de-uso')} target="_blank">Termos de uso</Link> e a <Link to={store.path('privacidade')} target="_blank">Política de privacidade</Link>.</span>

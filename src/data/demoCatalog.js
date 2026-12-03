@@ -113,6 +113,13 @@ export const DEMO_STORE = {
       { name: 'Correios SEDEX (estimativa)', price: 39.9, days: '2 a 5 dias úteis', cepPrefixes: '' },
     ],
   },
+  // tabela de frete do checkout (mesmo formato configurado no CONTROL)
+  shippingTable: {
+    pickup: { enabled: true, days: 'Pronto em até 1 dia útil' },
+    national: { enabled: true, price: 24.9, days: '5 a 10 dias úteis' },
+    regions: [{ name: 'Entrega expressa (Grande Vitória)', ufs: ['ES'], cities: ['Vitória', 'Vila Velha', 'Serra', 'Cariacica'], price: 14.9, days: '1 a 2 dias úteis' }],
+    freeAbove: 299,
+  },
   newsletter: { enabled: true, title: 'Faça parte da NORTE Store!', subtitle: 'Quer receber nossas ofertas? Cadastre seu e-mail.' },
   texts: {
     about: 'A NORTE Store é uma loja de moda urbana que seleciona peças de qualidade, com estilo atual e preço justo.\n\nEnviamos para todo o Brasil e atendemos pelo WhatsApp para tirar dúvidas sobre tamanhos, trocas e pedidos.',

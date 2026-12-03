@@ -83,7 +83,7 @@ Os dados de identificação e contato da loja estão no rodapé de todas as pág
 Fotos e descrições buscam mostrar o produto com fidelidade; pequenas variações de cor podem ocorrer conforme a tela. Preços e disponibilidade podem mudar sem aviso, mas o preço que vale é o confirmado no momento do pedido. Se um produto ficar indisponível depois do pedido, avisaremos e você poderá escolher outro produto ou receber o valor pago de volta.
 
 3. Pedido e pagamento
-O pedido só é confirmado após a confirmação do pagamento ou do combinado com a loja. Antes de finalizar, você vê o resumo com produtos, quantidades, valores, frete e formas de pagamento.
+O pedido só é confirmado após a confirmação do pagamento. Antes de finalizar, você vê o resumo com produtos, quantidades, valores, frete e formas de pagamento.
 
 4. Entrega
 O prazo e o valor do frete são informados antes da finalização. O prazo começa a contar a partir da confirmação do pagamento.

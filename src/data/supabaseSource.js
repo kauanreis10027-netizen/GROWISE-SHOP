@@ -114,6 +114,7 @@ export function mapStore(raw) {
     trust: list(c.benefits).filter((b) => on(b) && str(b.title)).map((b) => ({ icon: str(b.icon) || 'check', title: str(b.title), text: str(b.text) })).slice(0, 8),
     payments: {},
     shipping: {},
+    shippingTable: c.shipping?.table && typeof c.shipping.table === 'object' ? c.shipping.table : null,
     newsletter: { enabled: false },
     texts: { shipping: str(c.shipping?.text), footer: str(c.seo?.description) },
     customPages: pages,

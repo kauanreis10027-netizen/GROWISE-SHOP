@@ -3,7 +3,7 @@
 // está editando (ainda não salva) + produtos e categorias. A página desenha com os MESMOS componentes
 // da loja real (modelo MODERN), então o que aparece aqui é o que o cliente verá.
 // Segurança: só aceita mensagens de origens do GROWISE CONTROL; não consulta o servidor; nada é gravado.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from '../lib/router.jsx';
 import { PreviewStoreProvider } from '../store/StoreContext.jsx';
 import { CartProvider } from '../cart/CartContext.jsx';
@@ -25,7 +25,11 @@ function focusBlock(target) {
   if (!target) return;
   const el = document.querySelector(`[data-testid="${target}"]`) || document.querySelector(target === 'header' ? 'header' : `#${target}`);
   if (!el) return;
-  el.scrollIntoView({ behavior: 'smooth', block: target === 'footer' ? 'end' : 'center' });
+  // Rola SÓ a página da prévia. scrollIntoView() também rolaria a página do painel (o quadro fica dentro dela),
+  // e era isso que fazia o painel "pular" enquanto o lojista digitava.
+  const r = el.getBoundingClientRect();
+  const top = target === 'footer' ? r.bottom + window.scrollY - window.innerHeight : r.top + window.scrollY - Math.max(0, (window.innerHeight - r.height) / 2);
+  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   el.classList.remove('preview-flash');
   void el.offsetWidth;
   el.classList.add('preview-flash');
@@ -60,11 +64,15 @@ export function PreviewApp() {
     try { return buildStorefront(raw); } catch { return null; }
   }, [raw]);
 
+  // Destaca o bloco UMA vez por pedido do painel (ao abrir uma etapa), quando os dados já estão na tela.
+  // Antes isso rodava de novo a cada letra digitada (dependia de "data").
+  const handled = useRef(0);
+  const ready = !!data;
   useEffect(() => {
-    if (!focus) return undefined;
-    const t = setTimeout(() => focusBlock(focus.target), 120);
+    if (!focus || !ready || handled.current === focus.t) return undefined;
+    const t = setTimeout(() => { handled.current = focus.t; focusBlock(focus.target); }, 150);
     return () => clearTimeout(t);
-  }, [focus, data]);
+  }, [focus, ready]);
 
   if (!data) {
     return (

@@ -24,7 +24,7 @@ function BannerSlider({ banners }) {
       onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? 0); if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
       <div className="slider-track" style={{ transform: `translateX(-${i * 100}%)` }}>
         {banners.map((b, idx) => (
-          <StoreLink key={b.id || idx} href={b.href} className="slide" aria-hidden={idx !== i} tabIndex={idx === i ? 0 : -1} data-testid="hero-slide">
+          <StoreLink key={b.id || idx} href={b.href} className={`slide${b.mobileImageUrl ? '' : ' no-mobile'}`} aria-hidden={idx !== i} tabIndex={idx === i ? 0 : -1} data-testid="hero-slide">
             <picture>
               {b.mobileImageUrl && <source media="(max-width: 767px)" srcSet={b.mobileImageUrl} />}
               <img src={b.imageUrl} alt={b.alt || ''} loading={idx === 0 ? 'eager' : 'lazy'} />

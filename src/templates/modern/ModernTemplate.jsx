@@ -1,6 +1,7 @@
 import { useRouter } from '../../lib/router.jsx';
 import { useStore } from '../../store/StoreContext.jsx';
-import { themeVars } from './theme.js';
+import { themeVars, MODERN_DEFAULTS } from './theme.js';
+import { useStoreIcon } from '../../lib/seo.js';
 import { Header } from './components/Header.jsx';
 import { Footer } from './components/Footer.jsx';
 import { CartDrawer } from './components/CartDrawer.jsx';
@@ -35,6 +36,8 @@ function route(segments) {
 export function ModernTemplate() {
   const store = useStore();
   const { segments } = useRouter();
+  const st = store.store;
+  useStoreIcon({ name: st.name, logoUrl: st.logoUrl, round: st.logoShape === 'round', bg: st.theme?.primary || MODERN_DEFAULTS.primary, fg: '#ffffff' });
   return (
     <div className="shop" style={themeVars(store.store.theme)}>
       <QuickBuyProvider>

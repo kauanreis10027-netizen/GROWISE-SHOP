@@ -14,6 +14,11 @@ export const MODERN_DEFAULTS = {
   text: '#000000',
   footerBg: '#000000',
   footerText: '#ffffff',
+  // barra de avisos e faixa do menu (como na referência: topo claro, faixas escuras)
+  topbarBg: '#111111',
+  topbarText: '#ffffff',
+  navBg: '#111111',
+  navText: '#ffffff',
 };
 
 // Esquema das opções editáveis (base para o formulário do painel e para validação no servidor).
@@ -65,5 +70,10 @@ export function themeVars(theme = {}) {
     '--c-text': t.text,
     '--c-footer-bg': t.footerBg,
     '--c-footer-text': t.footerText,
+    '--c-topbar-bg': t.topbarBg,
+    '--c-topbar-text': t.topbarText,
+    '--c-nav-bg': t.navBg,
+    '--c-nav-text': t.navText,
+    '--c-header-field': luminance(t.headerBg) > 0.45 ? '#f3f3f3' : '#ffffff',
   };
 }

@@ -34,7 +34,7 @@ button, input, select { font: inherit; color: inherit; }
 .demo-bar { background: #fff4d6; color: #5c4400; font-size: 12px; text-align: center; padding: 5px 12px; }
 
 /* ---------- Barra superior ---------- */
-.adbar { background: var(--c-header-bg); color: var(--c-header-text); }
+.adbar { background: var(--c-topbar-bg, var(--c-header-bg)); color: var(--c-topbar-text, var(--c-header-text)); }
 .adbar .wrap { display: flex; align-items: center; justify-content: space-between; height: 40px; }
 .adbar-msg { flex: 1; text-align: center; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .adbar button { background: none; border: 0; color: inherit; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; }
@@ -468,3 +468,30 @@ button, input, select { font: inherit; color: inherit; }
 /* prévia do painel: destaque do bloco que está sendo editado */
 .preview-flash { animation: preview-flash 1.6s ease-out 1; outline-offset: 4px; }
 @keyframes preview-flash { 0%, 60% { outline: 3px solid #1a9e3a; } 100% { outline: 3px solid transparent; } }
+
+/* ===== Etapa 4.1: estrutura da referência (topo claro, faixa de menu escura, logo redondo) ===== */
+.search input { background: var(--c-header-field, #fff); border: 1px solid var(--c-header-line); }
+.search input:focus { outline: none; border-color: var(--c-header-text); }
+.header-nav { background: var(--c-nav-bg, transparent); color: var(--c-nav-text, inherit); border-top: 0; }
+.header-nav .nav-cats > button { border-right-color: color-mix(in srgb, var(--c-nav-text, #fff) 22%, transparent); font-weight: 700; letter-spacing: .02em; }
+.header-nav .nav-links a { color: color-mix(in srgb, var(--c-nav-text, #fff) 82%, transparent); font-weight: 700; letter-spacing: .02em; font-size: 11.5px; }
+.header-nav .nav-links a:hover, .header-nav .nav-links a.active { color: var(--c-nav-text, #fff); }
+.header-main { border-bottom: 1px solid var(--c-header-line); }
+.logo.round img { width: 72px; height: 72px; max-width: none; max-height: none; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px var(--c-header-line); background: #fff; }
+.footer-top .logo.round img { width: 84px; height: 84px; }
+.footer-about { max-width: 560px; margin: 0 auto; opacity: .85; white-space: pre-line; }
+/* um banner só: faixa larga (3:1) em vez de um quadro alto; celular usa a imagem de celular (4:5) */
+.banners-grid.single .slide img { aspect-ratio: 3 / 1; }
+@media (max-width: 991px) {
+  .logo.round img { width: 52px; height: 52px; }
+}
+@media (max-width: 767px) {
+  .slide img, .banners-grid.single .slide img { aspect-ratio: 4 / 5; }
+  .slide.no-mobile img, .banners-grid.single .slide.no-mobile img { aspect-ratio: 16 / 9; }
+  .search input { font-size: 16px; } /* evita o zoom automático do iPhone ao tocar no campo */
+}
+@media (max-width: 991px) {
+  .header-search-row { padding: 0 15px 12px; }
+  .header-main .wrap > div:first-child { display: contents !important; }
+  .header-main .logo { justify-self: center; }
+}

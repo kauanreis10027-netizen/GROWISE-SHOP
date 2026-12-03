@@ -76,6 +76,10 @@ export function mapStore(raw) {
     slug: st.slug,
     name: st.name,
     logoUrl: publicImageUrl(c.identity?.logoPath),
+    logoShape: c.identity?.logoShape === 'round' ? 'round' : 'original',
+    // menu personalizado (vazio = menu automático: Início, Produtos, Contato e páginas)
+    menu: list(c.menu).filter((m) => on(m) && str(m.label) && str(m.href)).slice(0, 12).map((m) => ({ label: str(m.label), href: str(m.href) })),
+    footerAbout: str(c.footer?.about),
     template: 'modern',
     theme: c.theme || {},
     // barra de avisos só aparece se estiver ligada E tiver ao menos uma mensagem

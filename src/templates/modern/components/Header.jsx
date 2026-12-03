@@ -4,7 +4,8 @@ import { useStore } from '../../../store/StoreContext.jsx';
 import { useCart } from '../../../cart/CartContext.jsx';
 import { formatPrice, discountPercent, whatsappLink } from '../../../lib/format.js';
 import { INFO_PAGES } from '../pages/infoPages.js';
-import { Drawer } from './ui.jsx';
+import { Drawer, StoreLink } from './ui.jsx';
+import { infoLinks } from '../pages/InfoPage.jsx';
 import { Icon } from './Icons.jsx';
 
 function TopBar({ messages }) {
@@ -30,7 +31,7 @@ export function Logo({ className = '' }) {
   const store = useStore();
   const s = store.store;
   return (
-    <Link to={store.base} className={`logo ${className}`} aria-label={`${s.name} — início`} data-testid="logo">
+    <Link to={store.base} className={`logo${s.logoUrl && s.logoShape === 'round' ? ' round' : ''} ${className}`} aria-label={`${s.name} — início`} data-testid="logo">
       {s.logoUrl ? <img src={s.logoUrl} alt={s.name} /> : <span className="logo-text">{s.name}</span>}
     </Link>
   );
@@ -95,12 +96,17 @@ export function Header() {
   }, [cats]);
   useEffect(() => { setCats(false); setMenu(false); }, [path]);
 
-  const links = [
+  // Menu: o que o lojista montou no painel; sem menu próprio, o automático (Início, Produtos, Contato e páginas).
+  const auto = [
     { to: store.base, label: 'Início' },
     { to: store.path('produtos'), label: 'Produtos' },
     { to: store.path('contato'), label: 'Contato' },
     ...pages.map((p) => ({ to: store.path(p.slug), label: p.title })),
+    ...infoLinks(store).filter((l) => !pages.some((p) => store.path(p.slug) === l.to)).map((l) => ({ to: l.to, label: l.title })),
   ];
+  const custom = (s.menu || []).map((m) => ({ href: /^https:\/\//.test(m.href) ? m.href : null, label: m.label, to: /^https:\/\//.test(m.href) ? null : (m.href === 'inicio' ? store.base : store.path(m.href.replace(/^\/+/, ''))) }));
+  const links = custom.length ? custom : auto.filter((l, i, a) => a.findIndex((x) => x.to === l.to) === i);
+  const NavItem = ({ l, className }) => (l.href ? <StoreLink href={l.href} className={className}>{l.label}</StoreLink> : <Link to={l.to} className={className}>{l.label}</Link>);
 
   return (
     <>
@@ -139,7 +145,7 @@ export function Header() {
               )}
             </div>
             <div className="nav-links">
-              {links.map((l) => <Link key={l.to} to={l.to} className={path === l.to ? 'active' : ''}>{l.label}</Link>)}
+              {links.map((l) => <NavItem key={l.label + (l.to || l.href)} l={l} className={l.to && path === l.to ? 'active' : ''} />)}
             </div>
           </div>
         </nav>
@@ -148,7 +154,7 @@ export function Header() {
 
       <Drawer open={menu} onClose={() => setMenu(false)} side="left" title="Menu" testId="mobile-menu">
         <ul className="menu-list">
-          {links.slice(0, 2).map((l) => <li key={l.to}><Link to={l.to}>{l.label}</Link></li>)}
+          {links.map((l) => <li key={l.label + (l.to || l.href)}><NavItem l={l} /></li>)}
         </ul>
         <div className="menu-sub">Categorias</div>
         <ul className="menu-list">
@@ -157,7 +163,7 @@ export function Header() {
         <div className="menu-sub">Atendimento</div>
         <ul className="menu-list">
           {(!s.capabilities || s.capabilities.customer_accounts) && <li><Link to={store.path('minha-conta')}>Minha conta</Link></li>}
-          {links.slice(2).map((l) => <li key={l.to}><Link to={l.to}>{l.label}</Link></li>)}
+          {custom.length > 0 && <li><Link to={store.path('contato')}>Contato</Link></li>}
         </ul>
       </Drawer>
     </>

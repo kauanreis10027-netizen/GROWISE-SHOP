@@ -780,3 +780,9 @@ button, input, select { font: inherit; color: inherit; }
 .order-paid p { margin: 6px 0 12px; color: #054f31; font-size: 14px; line-height: 1.45; }
 .order-paid .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: #16a34a; border-color: #16a34a; color: #fff; }
 .order-paid .btn svg { width: 18px; height: 18px; }
+
+/* cartão dentro da loja (formulário do Mercado Pago) */
+.notice.success { background: #ecfdf3; color: #05603a; border-color: #a6f4c5; }
+.card-brick { margin: 4px 0 8px; min-height: 120px; }
+.card-brick-load { padding: 18px 0; text-align: center; font-size: 13px; }
+.card-brick-fail { display: grid; gap: 8px; font-size: 13px; }

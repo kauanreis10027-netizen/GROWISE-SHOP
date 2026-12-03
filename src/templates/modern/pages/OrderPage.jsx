@@ -4,6 +4,7 @@ import { useStore } from '../../../store/StoreContext.jsx';
 import { usePageMeta } from '../../../lib/seo.js';
 import { formatPrice, whatsappLink } from '../../../lib/format.js';
 import { Icon } from '../components/Icons.jsx';
+import { CardBrick } from '../components/CardBrick.jsx';
 
 // Acompanhamento do pedido pelo link secreto (/<loja>/pedido/<código>). Mostra só o necessário:
 // primeiro nome, cidade, itens e situação — nunca telefone, e-mail ou endereço completo.
@@ -29,7 +30,7 @@ export function OrderPage({ token }) {
   const [pix, setPix] = useState(null);
   const [copied, setCopied] = useState(false);
   async function genPix() {
-    setPaying(true); setPayErr(null);
+    setPaying(true); setPayErr(null); setCardOpen(false); setCardMsg(null);
     try { setPix(await store.source.pixOrder(store.slug, token)); } catch (e) { setPayErr(e.message || 'Não foi possível gerar o Pix.'); }
     setPaying(false);
   }
@@ -42,6 +43,31 @@ export function OrderPage({ token }) {
     const t = setInterval(() => store.source.getOrder(store.slug, token).then((order) => order && setState((x) => ({ ...x, order }))).catch(() => {}), 5000);
     return () => clearInterval(t);
   }, [pix, store.slug, token]); // eslint-disable-line react-hooks/exhaustive-deps
+  // cartão dentro da loja (formulário do Mercado Pago). Sem a chave pública, cai no checkout do Mercado Pago.
+  const [cardOpen, setCardOpen] = useState(false);
+  const [cardMsg, setCardMsg] = useState(null);
+  async function payCard(data) {
+    setCardMsg(null);
+    try {
+      const r = await store.source.cardPay(store.slug, token, data);
+      if (r.status === 'approved' || r.status === 'in_process' || r.status === 'pending') {
+        setCardMsg({ type: r.status === 'approved' ? 'ok' : 'wait', text: r.message });
+        const order = await store.source.getOrder(store.slug, token).catch(() => null);
+        if (order) setState((x) => ({ ...x, order }));
+        if (r.status === 'approved') setCardOpen(false);
+        return true;
+      }
+      setCardMsg({ type: 'error', text: r.message || 'Pagamento recusado. Tente outro cartão.' });
+      return false;
+    } catch (e) {
+      setCardMsg({ type: 'error', text: e.message || 'Não foi possível processar o cartão agora.' });
+      return false;
+    }
+  }
+  function openCard() {
+    if (!state.order?.mp_public_key || !store.source.cardPay) return pay();
+    setPix(null); setPayErr(null); setCardOpen(true);
+  }
   async function pay() {
     setPaying(true); setPayErr(null);
     try { window.location.href = await store.source.payOrder(store.slug, token); }
@@ -128,7 +154,12 @@ export function OrderPage({ token }) {
                   {pix.expires_at && <small>Válido até {when(pix.expires_at)}.</small>}
                 </div>
               )}
-              <button type="button" className="btn outline block" onClick={pay} disabled={paying} data-testid="pay-now">Pagar com cartão (até 12x)</button>
+              {!cardOpen ? (
+                <button type="button" className="btn outline block" onClick={openCard} disabled={paying} data-testid="pay-now">Pagar com cartão (até 12x)</button>
+              ) : (
+                <CardBrick publicKey={o.mp_public_key} amount={o.total} onPay={payCard} onFallback={pay} />
+              )}
+              {cardMsg && <div className={`notice ${cardMsg.type === 'error' ? 'error' : cardMsg.type === 'ok' ? 'success' : ''}`} data-testid="card-msg">{cardMsg.text}</div>}
               <small>Pagamento seguro pelo Mercado Pago. A confirmação aparece aqui sozinha.</small>
               {o.mp_status && o.mp_status !== 'approved' && <small className="order-mp">{o.mp_status === 'pending' || o.mp_status === 'in_process' ? 'Pagamento em análise no Mercado Pago. Assim que for aprovado, o pedido atualiza.' : 'O último pagamento não foi aprovado. Você pode tentar de novo.'}</small>}
               {payErr && <div className="notice error">{payErr}</div>}

@@ -1,6 +1,7 @@
 import { RouterProvider, useRouter, Link } from './lib/router.jsx';
 import { StoreProvider, useStore } from './store/StoreContext.jsx';
 import { CartProvider } from './cart/CartContext.jsx';
+import { AccountProvider } from './account/AccountContext.jsx';
 import { getTemplate } from './templates/index.js';
 import { PlatformHome } from './pages/PlatformHome.jsx';
 import { PreviewApp } from './preview/PreviewApp.jsx';
@@ -39,7 +40,7 @@ function StorefrontGate() {
     );
   }
   const Template = getTemplate(store.store.template).Component;
-  return <CartProvider><Template /></CartProvider>;
+  return <CartProvider><AccountProvider><Template /></AccountProvider></CartProvider>;
 }
 
 function Root() {

@@ -78,7 +78,8 @@ export function CartPanel({ onNavigate }) {
   const [checkoutMsg, setCheckoutMsg] = useState(false);
   const inst = installmentPlan(cart.total, store.store.payments);
   const caps = store.store.capabilities;           // ausente na loja de demonstração
-  const viaWhatsApp = caps && !caps.checkout;       // vitrine real antes do checkout (Etapa 5)
+  const orders = !caps || caps.orders;              // Etapa 5: pedido feito na própria loja (demo também mostra o fluxo)
+  const viaWhatsApp = caps && !caps.checkout;       // sem pagamento online ainda: sem cupom e frete combinado
   const hasShipping = (store.store.shipping?.options || []).length > 0;
   const waOrder = viaWhatsApp && caps.whatsapp_order ? whatsappOrder(store, cart) : null;
 
@@ -115,6 +116,11 @@ export function CartPanel({ onNavigate }) {
       <div className="cart-ctas">
         {store.store.preview ? (
           <div className="notice info" role="status" data-testid="checkout-preview">Prévia: aqui o carrinho serve só para você ver como funciona. Nenhum pedido é enviado.</div>
+        ) : orders ? (
+          <>
+            <Link to={store.path('checkout')} className="btn block" onClick={onNavigate} data-testid="checkout">Finalizar pedido</Link>
+            {store.store.contact?.whatsapp && <a className="link cart-help" href={whatsappLink(store.store.contact.whatsapp, 'Olá! Tenho uma dúvida antes de fazer meu pedido na loja virtual.')} target="_blank" rel="noopener noreferrer" data-testid="cart-help"><Icon.WhatsApp /> Tirar dúvidas pelo WhatsApp</a>}
+          </>
         ) : viaWhatsApp ? (
           waOrder ? (
             <>

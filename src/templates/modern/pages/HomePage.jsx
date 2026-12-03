@@ -148,7 +148,8 @@ function PromoBanners({ items }) {
     <section className="section" data-testid="promo-banners">
       <div className="wrap promo-banners">
         {items.map((b, idx) => (
-          <StoreLink key={b.id || idx} href={b.href} className="promo-banner"><img src={b.imageUrl} alt={b.alt || ''} loading="lazy" />{b.example && <ExampleChip edit={b.example.edit}>Exemplo · {b.example.label}</ExampleChip>}</StoreLink>
+          <StoreLink key={b.id || idx} href={b.href} className={`promo-banner${b.title || b.subtitle ? ' has-text tone-' + (b.tone || 'photo') : ''}`}><img src={b.imageUrl} alt={b.alt || ''} loading="lazy" />
+            {(b.title || b.subtitle) && <span className="promo-text">{b.title && <strong>{b.title}</strong>}{b.subtitle && <small>{b.subtitle}</small>}</span>}{b.example && <ExampleChip edit={b.example.edit}>Exemplo · {b.example.label}</ExampleChip>}</StoreLink>
         ))}
       </div>
     </section>

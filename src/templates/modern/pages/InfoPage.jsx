@@ -2,14 +2,14 @@ import { Link } from '../../../lib/router.jsx';
 import { useStore } from '../../../store/StoreContext.jsx';
 import { usePageMeta } from '../../../lib/seo.js';
 import { Crumbs } from '../components/ui.jsx';
-import { INFO_PAGES } from './infoPages.js';
+import { INFO_PAGES, pageText } from './infoPages.js';
 import { NotFoundPage } from './NotFoundPage.jsx';
 
 // Lista de páginas institucionais: fixas (com texto), páginas criadas pela loja, perguntas frequentes e contato
 export function infoLinks(store) {
   const s = store.store;
   return [
-    ...INFO_PAGES.filter((p) => s.texts?.[p.key]).map((p) => ({ key: p.slug, to: store.path(p.slug), title: p.title })),
+    ...INFO_PAGES.filter((p) => pageText(s, p.key)).map((p) => ({ key: p.slug, to: store.path(p.slug), title: p.title })),
     ...(s.customPages || []).map((p) => ({ key: 'p/' + p.slug, to: store.path('p/' + p.slug), title: p.title })),
     ...((s.faq || []).length ? [{ key: 'perguntas-frequentes', to: store.path('perguntas-frequentes'), title: 'Perguntas frequentes' }] : []),
   ];
@@ -73,7 +73,7 @@ export function FaqPage() {
 export function InfoPage({ page }) {
   const store = useStore();
   const def = INFO_PAGES.find((p) => p.slug === page);
-  const text = def ? store.store.texts?.[def.key] : null;
+  const text = def ? pageText(store.store, def.key) : null;
   usePageMeta({ title: def ? `${def.title} | ${store.store.name}` : store.store.name });
   if (!def || !text) return <NotFoundPage message="Esta página ainda não foi configurada pela loja." />;
 

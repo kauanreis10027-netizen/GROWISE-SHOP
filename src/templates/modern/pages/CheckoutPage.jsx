@@ -1,0 +1,263 @@
+import { useEffect, useState } from 'react';
+import { Link, useRouter } from '../../../lib/router.jsx';
+import { useStore } from '../../../store/StoreContext.jsx';
+import { useCart } from '../../../cart/CartContext.jsx';
+import { usePageMeta } from '../../../lib/seo.js';
+import { formatPrice } from '../../../lib/format.js';
+import { writeJSON, readJSON } from '../../../lib/storage.js';
+import { Crumbs } from '../components/ui.jsx';
+import { useAccount } from '../../../account/AccountContext.jsx';
+import { AuthPanel } from '../components/AuthPanel.jsx';
+
+// Checkout da loja (Etapa 5). O navegador só manda o que o cliente escolheu (variantes e quantidades) e os dados dele;
+// preço, estoque e total são recalculados e o estoque é reservado NO SERVIDOR. Pagamento online entra na Etapa 6:
+// até lá, nada é cobrado aqui e a loja combina o pagamento com o cliente.
+const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+const digits = (s) => String(s || '').replace(/\D/g, '');
+const maskPhone = (v) => { const d = digits(v).slice(0, 11); return d.length <= 2 ? d : d.length <= 7 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`; };
+const maskCep = (v) => { const d = digits(v).slice(0, 8); return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d; };
+const maskCpf = (v) => { const d = digits(v).slice(0, 11); return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); };
+
+export function CheckoutPage() {
+  const store = useStore();
+  const cart = useCart();
+  const acc = useAccount();
+  const { navigate } = useRouter();
+  const s = store.store;
+  usePageMeta({ title: `Finalizar pedido | ${s.name}` });
+  const saved = readJSON(`growise-shop:buyer:${store.slug}`, {});
+  const [f, setF] = useState({
+    name: saved.name || '', phone: saved.phone || '', email: saved.email || '', cpf: '',
+    delivery: 'entrega', cep: saved.cep || '', street: saved.street || '', number: saved.number || '', complement: saved.complement || '',
+    district: saved.district || '', city: saved.city || '', uf: saved.uf || '', notes: '', terms: false,
+  });
+  const [errs, setErrs] = useState({});
+  // cliente logado: nome, e-mail e WhatsApp vêm da conta (ele pode ajustar o nome e o WhatsApp)
+  useEffect(() => {
+    const a = acc.account;
+    if (!a) return;
+    const p = String(a.phone || '').replace(/^55(?=\d{10,11}$)/, '');
+    setF((x) => ({ ...x, name: x.name || a.name || '', email: a.email || x.email, phone: x.phone || (p ? maskPhone(p) : '') }));
+  }, [acc.account]);
+  const [sending, setSending] = useState(false);
+  const [fail, setFail] = useState(null);
+  const [cepMsg, setCepMsg] = useState('');
+  const clearErr = (k) => setErrs((x) => { if (!x[k]) return x; const n = { ...x }; delete n[k]; return n; });
+  const set = (k) => (e) => { clearErr(k); setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })); };
+
+  // CEP → endereço (ViaCEP, serviço público). Se não achar, o cliente digita.
+  useEffect(() => {
+    const d = digits(f.cep);
+    if (f.delivery !== 'entrega' || d.length !== 8) { setCepMsg(''); return undefined; }
+    let alive = true;
+    setCepMsg('Buscando endereço…');
+    fetch(`https://viacep.com.br/ws/${d}/json/`).then((r) => r.json()).then((a) => {
+      if (!alive) return;
+      if (a.erro) { setCepMsg('CEP não encontrado. Confira ou preencha o endereço.'); return; }
+      setF((x) => ({ ...x, street: x.street || a.logradouro || '', district: x.district || a.bairro || '', city: a.localidade || x.city, uf: a.uf || x.uf }));
+      setErrs((x) => { const n = { ...x }; ['street', 'district', 'city', 'uf'].forEach((k) => delete n[k]); return n; });
+      setCepMsg('');
+    }).catch(() => alive && setCepMsg(''));
+    return () => { alive = false; };
+  }, [f.cep, f.delivery]);
+
+  if (!cart.items.length) {
+    return (
+      <div className="wrap co-empty" data-testid="checkout-empty">
+        <h1 className="page-title">Seu carrinho está vazio</h1>
+        <p>Escolha seus produtos e volte aqui para finalizar.</p>
+        <Link to={store.path('produtos')} className="btn">Ver produtos</Link>
+      </div>
+    );
+  }
+
+  if (acc.enabled && acc.checking) return <div className="wrap co"><p className="muted" style={{ padding: '40px 0' }}>Carregando…</p></div>;
+  if (acc.enabled && !acc.loggedIn) {
+    return (
+      <div className="wrap co" data-testid="checkout-login">
+        <div className="page-head" style={{ paddingBottom: 6 }}>
+          <Crumbs items={[{ label: 'Início', to: store.base }, { label: 'Carrinho', to: store.path('carrinho') }, { label: 'Finalizar pedido' }]} />
+          <h1 className="page-title">Finalizar pedido</h1>
+        </div>
+        <div className="co-grid">
+          <AuthPanel title="Entre ou crie sua conta" subtitle="Com a conta você acompanha este pedido e todas as suas compras nesta loja. Leva menos de 1 minuto." initial="register" />
+          <aside className="co-side">
+            <section className="co-box co-summary">
+              <h2>Seu carrinho</h2>
+              <ul className="co-items">
+                {cart.items.map((i) => (
+                  <li key={i.variantId}>
+                    <span className="co-thumb">{i.image ? <img src={i.image} alt="" /> : null}<em>{i.qty}</em></span>
+                    <span className="co-iname">{i.name}<small>{[i.size && `Tam. ${String(i.size).toUpperCase()}`, i.color].filter(Boolean).join(' · ')}</small></span>
+                    <strong>{formatPrice(i.qty * i.price)}</strong>
+                  </li>
+                ))}
+              </ul>
+              <div className="co-line co-total"><span>Produtos</span><strong>{formatPrice(cart.subtotal)}</strong></div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    );
+  }
+
+  function validate() {
+    const e = {};
+    if (f.name.trim().length < 3 || !f.name.trim().includes(' ')) e.name = 'Informe nome e sobrenome.';
+    if (![10, 11].includes(digits(f.phone).length)) e.phone = 'Informe o WhatsApp com DDD.';
+    if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) e.email = 'E-mail inválido.';
+    if (f.cpf && digits(f.cpf).length !== 11) e.cpf = 'CPF precisa ter 11 números.';
+    if (f.delivery === 'entrega') {
+      if (digits(f.cep).length !== 8) e.cep = 'CEP inválido.';
+      if (f.street.trim().length < 2) e.street = 'Informe a rua.';
+      if (!f.number.trim()) e.number = 'Informe o número (ou s/n).';
+      if (f.district.trim().length < 2) e.district = 'Informe o bairro.';
+      if (f.city.trim().length < 2) e.city = 'Informe a cidade.';
+      if (!UFS.includes(f.uf)) e.uf = 'Escolha o estado.';
+    }
+    if (!f.terms) e.terms = 'É preciso aceitar os termos para fazer o pedido.';
+    return e;
+  }
+
+  async function submit(ev) {
+    ev.preventDefault();
+    setFail(null);
+    const e = validate();
+    setErrs(e);
+    if (Object.keys(e).length) {
+      const first = document.querySelector(`[name="${Object.keys(e)[0]}"]`);
+      if (first) first.focus();
+      return;
+    }
+    setSending(true);
+    try {
+      const order = {
+        name: f.name.trim(), phone: '55' + digits(f.phone), email: f.email.trim() || undefined, cpf: digits(f.cpf) || undefined,
+        delivery: f.delivery, notes: f.notes.trim() || undefined,
+        address: f.delivery === 'entrega' ? { cep: digits(f.cep), street: f.street.trim(), number: f.number.trim(), complement: f.complement.trim(), district: f.district.trim(), city: f.city.trim(), uf: f.uf } : undefined,
+        items: cart.items.map((i) => ({ variant_id: i.variantId, qty: i.qty })),
+      };
+      const res = await store.source.createOrder(store.slug, order, acc.session);
+      // guarda os dados no aparelho para a próxima compra e o link do pedido
+      writeJSON(`growise-shop:buyer:${store.slug}`, { name: order.name, phone: f.phone, email: f.email, cep: f.cep, street: f.street, number: f.number, complement: f.complement, district: f.district, city: f.city, uf: f.uf });
+      const mine = readJSON(`growise-shop:orders:${store.slug}`, []);
+      writeJSON(`growise-shop:orders:${store.slug}`, [{ number: res.number, token: res.token, at: new Date().toISOString() }, ...(Array.isArray(mine) ? mine : [])].slice(0, 20));
+      cart.clear();
+      try { sessionStorage.setItem('growise-shop:just-ordered', res.token); } catch { /* sem sessionStorage */ }
+      navigate(store.path(`pedido/${res.token}`));
+    } catch (err) {
+      if (err.code === 'session_invalid') acc.expired();   // volta para a tela de login, carrinho mantido
+      setFail(err.message || 'Não foi possível registrar o pedido. Tente de novo.');
+      setSending(false);
+    }
+  }
+
+  const E = ({ k }) => (errs[k] ? <span className="co-err" role="alert">{errs[k]}</span> : null);
+  const field = (k, label, props = {}) => (
+    <label className={`co-field${errs[k] ? ' bad' : ''}`}>
+      <span>{label}</span>
+      <input name={k} value={f[k]} onChange={props.mask ? (e) => { clearErr(k); setF((x) => ({ ...x, [k]: props.mask(e.target.value) })); } : set(k)} {...props.attrs} />
+      <E k={k} />
+    </label>
+  );
+  const pickup = s.contact?.address;
+
+  return (
+    <div className="wrap co" data-testid="checkout-page">
+      <div className="page-head" style={{ paddingBottom: 6 }}>
+        <Crumbs items={[{ label: 'Início', to: store.base }, { label: 'Carrinho', to: store.path('carrinho') }, { label: 'Finalizar pedido' }]} />
+        <h1 className="page-title">Finalizar pedido</h1>
+      </div>
+      <form className="co-grid" onSubmit={submit} noValidate>
+        <div className="co-main">
+          <section className="co-box">
+            <h2><b>1</b> Seus dados</h2>
+            <div className="co-row">
+              {field('name', 'Nome completo', { attrs: { autoComplete: 'name', maxLength: 120 } })}
+              {field('phone', 'WhatsApp (com DDD)', { mask: maskPhone, attrs: { autoComplete: 'tel-national', inputMode: 'tel', placeholder: '(27) 99999-9999' } })}
+            </div>
+            <div className="co-row">
+              {acc.loggedIn
+                ? <label className="co-field"><span>E-mail da conta</span><input name="email" value={f.email} readOnly /></label>
+                : field('email', 'E-mail (opcional)', { attrs: { type: 'email', autoComplete: 'email', maxLength: 160 } })}
+              {field('cpf', 'CPF (opcional, para nota fiscal)', { mask: maskCpf, attrs: { inputMode: 'numeric' } })}
+            </div>
+          </section>
+
+          <section className="co-box">
+            <h2><b>2</b> Entrega</h2>
+            <div className="co-options" role="radiogroup">
+              <label className={`co-opt${f.delivery === 'entrega' ? ' on' : ''}`}>
+                <input type="radio" name="delivery" value="entrega" checked={f.delivery === 'entrega'} onChange={set('delivery')} />
+                <span><strong>Receber no meu endereço</strong><small>O valor e o prazo do frete são confirmados pela loja.</small></span>
+              </label>
+              <label className={`co-opt${f.delivery === 'retirada' ? ' on' : ''}`}>
+                <input type="radio" name="delivery" value="retirada" checked={f.delivery === 'retirada'} onChange={set('delivery')} />
+                <span><strong>Retirar na loja</strong><small>{pickup || 'A loja informa o endereço e o horário.'}</small></span>
+              </label>
+            </div>
+            {f.delivery === 'entrega' && (
+              <>
+                <div className="co-row co-row-cep">
+                  {field('cep', 'CEP', { mask: maskCep, attrs: { inputMode: 'numeric', autoComplete: 'postal-code', placeholder: '00000-000' } })}
+                  {cepMsg && <span className="co-hint">{cepMsg}</span>}
+                </div>
+                <div className="co-row co-row-street">
+                  {field('street', 'Rua', { attrs: { autoComplete: 'address-line1', maxLength: 160 } })}
+                  {field('number', 'Número', { attrs: { maxLength: 20 } })}
+                </div>
+                <div className="co-row">
+                  {field('complement', 'Complemento (opcional)', { attrs: { maxLength: 100 } })}
+                  {field('district', 'Bairro', { attrs: { maxLength: 100 } })}
+                </div>
+                <div className="co-row co-row-city">
+                  {field('city', 'Cidade', { attrs: { autoComplete: 'address-level2', maxLength: 100 } })}
+                  <label className={`co-field${errs.uf ? ' bad' : ''}`}>
+                    <span>Estado</span>
+                    <select name="uf" value={f.uf} onChange={set('uf')}><option value="">UF</option>{UFS.map((u) => <option key={u} value={u}>{u}</option>)}</select>
+                    <E k="uf" />
+                  </label>
+                </div>
+              </>
+            )}
+            <label className="co-field"><span>Observação (opcional)</span><textarea name="notes" rows={2} maxLength={500} value={f.notes} onChange={set('notes')} placeholder="Ex.: entregar depois das 18h" /></label>
+          </section>
+
+          <section className="co-box">
+            <h2><b>3</b> Pagamento</h2>
+            <div className="co-pay" data-testid="checkout-payment">
+              <strong>Nada é cobrado agora.</strong>
+              <span>Depois que você enviar o pedido, a loja confirma o frete e combina o pagamento com você pelo WhatsApp (Pix, cartão ou outra forma aceita). Seus produtos ficam <b>reservados por 72 horas</b>.</span>
+            </div>
+          </section>
+        </div>
+
+        <aside className="co-side">
+          <section className="co-box co-summary">
+            <h2>Resumo do pedido</h2>
+            <ul className="co-items">
+              {cart.items.map((i) => (
+                <li key={i.variantId}>
+                  <span className="co-thumb">{i.image ? <img src={i.image} alt="" /> : null}<em>{i.qty}</em></span>
+                  <span className="co-iname">{i.name}<small>{[i.size && `Tam. ${String(i.size).toUpperCase()}`, i.color].filter(Boolean).join(' · ')}</small></span>
+                  <strong>{formatPrice(i.qty * i.price)}</strong>
+                </li>
+              ))}
+            </ul>
+            <div className="co-line"><span>Produtos</span><span>{formatPrice(cart.subtotal)}</span></div>
+            <div className="co-line"><span>Frete</span><span>{f.delivery === 'retirada' ? 'Grátis (retirada)' : 'A combinar'}</span></div>
+            <div className="co-line co-total"><span>Total</span><strong data-testid="checkout-total">{formatPrice(cart.subtotal)}{f.delivery === 'entrega' ? ' + frete' : ''}</strong></div>
+            <label className={`co-terms${errs.terms ? ' bad' : ''}`}>
+              <input type="checkbox" name="terms" checked={f.terms} onChange={set('terms')} />
+              <span>Li e aceito os <Link to={store.path('termos-de-uso')} target="_blank">Termos de uso</Link> e a <Link to={store.path('privacidade')} target="_blank">Política de privacidade</Link>.</span>
+            </label>
+            <E k="terms" />
+            {fail && <div className="notice error" role="alert" data-testid="checkout-error">{fail}</div>}
+            <button type="submit" className="btn block co-submit" disabled={sending} data-testid="place-order">{sending ? 'Enviando pedido…' : 'Fazer pedido'}</button>
+            <p className="co-legal">Você pode desistir da compra em até 7 dias após receber (Código de Defesa do Consumidor). Veja <Link to={store.path('trocas-e-devolucoes')}>Trocas e devoluções</Link>.</p>
+          </section>
+        </aside>
+      </form>
+    </div>
+  );
+}

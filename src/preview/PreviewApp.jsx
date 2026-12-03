@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from '../lib/router.jsx';
 import { PreviewStoreProvider } from '../store/StoreContext.jsx';
 import { CartProvider } from '../cart/CartContext.jsx';
+import { AccountProvider } from '../account/AccountContext.jsx';
 import { buildStorefront } from '../data/supabaseSource.js';
 import { getTemplate } from '../templates/index.js';
 import { fillWithDemo } from './demoFill.js';
@@ -103,7 +104,7 @@ export function PreviewApp() {
   const Template = getTemplate(data.store.template).Component;
   return (
     <PreviewStoreProvider data={data}>
-      <CartProvider><Template /></CartProvider>
+      <CartProvider><AccountProvider><Template /></AccountProvider></CartProvider>
     </PreviewStoreProvider>
   );
 }

@@ -1,6 +1,7 @@
 // Fonte REAL: dados do GROWISE CONTROL pela Edge Function pública "shop-public" (Etapa 3).
 // A vitrine nunca lê tabelas: a função só devolve o que a loja PUBLICOU no painel do CONTROL
 // (configuração publicada, categorias ativas e produtos publicados, sem custo e sem estoque exato).
+import { DEFAULT_PROMOS, presetArt, PROMO_PRESETS } from './categoryArt.js';
 import { config } from '../lib/env.js';
 import { categoriesFromProducts, finalizeProduct, MAX_PURCHASE_QTY } from './contract.js';
 
@@ -25,7 +26,7 @@ async function call(body) {
   const data = await res.json().catch(() => null);
   if (res.status === 404 && (data?.error === 'not_available' || data?.error === 'product_not_found')) return null;
   if (res.status === 404 && !data) throw new IntegrationPendingError('shop-public');
-  if (!res.ok || !data || data.ok === false) throw new Error(data?.message || `Falha ao carregar a loja (${res.status}).`);
+  if (!res.ok || !data || data.ok === false) throw Object.assign(new Error(data?.message || `Falha ao carregar a loja (${res.status}).`), { code: data?.error || null });
   return data.data;
 }
 
@@ -47,7 +48,9 @@ const mapBanner = (b, i, prefix) => ({
   alt: str(b.title) || str(b.alt),
   title: str(b.title), subtitle: str(b.subtitle), buttonText: str(b.buttonText),
   href: str(b.href),
-  imageUrl: publicImageUrl(b.imagePath),
+  // imagem enviada pela loja; sem ela, a arte de fábrica (imagens promocionais prontas)
+  imageUrl: publicImageUrl(b.imagePath) || (PROMO_PRESETS[b.preset] ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(presetArt(b.preset)) : null),
+  tone: !publicImageUrl(b.imagePath) && PROMO_PRESETS[b.preset] ? PROMO_PRESETS[b.preset].tone : 'photo',
   mobileImageUrl: publicImageUrl(b.mobileImagePath),
   // banner em vídeo (Etapa 4.2): vídeo + capa (primeiro quadro) para computador e, opcional, celular
   videoUrl: publicVideoUrl(b.videoPath),
@@ -99,7 +102,11 @@ export function mapStore(raw) {
     topbar: (() => { const m = (Array.isArray(c.topbar?.messages) ? c.topbar.messages : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 5); return { enabled: c.topbar?.enabled === true && m.length > 0, messages: m }; })(),
     banners: visible('hero') ? list(c.banners).filter(on).map((b, i) => mapBanner(b, i, 'banner')).filter((b) => b.imageUrl || b.videoUrl) : [],
     sideBanners: list(c.sideBanners).filter(on).map((b, i) => mapBanner(b, i, 'side')).filter((b) => b.imageUrl),
-    promoBanners: list(c.promoBanners).filter(on).map((b, i) => mapBanner(b, i, 'promo')).filter((b) => b.imageUrl),
+    // 2 vagas fixas: sempre aparecem; sem imagem própria, usam a arte padrão daquela posição
+    promoBanners: DEFAULT_PROMOS.map((def, i) => {
+      const b = list(c.promoBanners)[i];
+      return mapBanner(b ? { ...b, preset: PROMO_PRESETS[b.preset] ? b.preset : def.preset, href: b.href || def.href } : def, i, 'promo');
+    }).filter((b) => b.imageUrl),
     categories,
     showCategoryCircles: visible('categories'),
     showcases,
@@ -169,6 +176,29 @@ export const supabaseSource = {
     if (!/^[0-9a-f-]{36}$/i.test(productId)) return null;
     const raw = await call({ action: 'product', slug, product_id: productId });
     return raw ? mapProduct(raw) : null;
+  },
+  // Pedido (Etapa 5): o servidor recalcula preços e estoque e reserva o estoque; devolve { number, token, total }
+  async createOrder(slug, order, session) {
+    return call({ action: 'create_order', slug, session, order });
+  },
+  // Conta do cliente (Etapa 5.1): a sessão fica só neste aparelho; o servidor confere a cada uso.
+  account: {
+    register: (slug, f) => call({ action: 'register', slug, name: f.name, email: f.email, phone: f.phone || undefined, password: f.password }),
+    login: (slug, email, password) => call({ action: 'login', slug, email, password }),
+    me: (slug, session) => call({ action: 'me', slug, session }),
+    logout: (slug, session) => call({ action: 'logout', slug, session }).catch(() => null),
+    orders: async (slug, session) => {
+      const r = await call({ action: 'my_orders', slug, session });
+      return list(r?.orders).map((o) => ({ ...o, imageUrl: publicImageUrl(o.image_path) }));
+    },
+    resetRequest: (slug, email) => call({ action: 'reset_request', slug, email }),
+    resetConfirm: (slug, email, code, password) => call({ action: 'reset_confirm', slug, email, code, password }),
+    remove: (slug, session, password) => call({ action: 'delete_account', slug, session, password }),
+  },
+  // Acompanhamento do pedido pelo código do link
+  async getOrder(slug, token) {
+    if (!/^[A-Za-z0-9]{24}$/.test(token || '')) return null;
+    try { const o = await call({ action: 'order', slug, token }); return o && { ...o, items: list(o.items).map((i) => ({ ...i, imageUrl: publicImageUrl(i.image_path) })) }; } catch (e) { if (e.code === 'order_not_found') return null; throw e; }
   },
   // Cupons só existem a partir da Etapa 5 (checkout). Até lá, a caixa de cupom não aparece.
   async validateCoupon() {

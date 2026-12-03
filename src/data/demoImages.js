@@ -1,3 +1,4 @@
+import { svg as svgArt } from './categoryArt.js';
 // Imagens ILUSTRATIVAS em SVG para a loja de demonstração (sem fotos ou marcas de terceiros, funcionam offline).
 // Na integração real, logotipo, banners e fotos vêm do que o lojista publicou no CONTROL.
 
@@ -35,10 +36,9 @@ export function productPhoto(shape, color, variant = 0) {
 }
 
 // Imagem do círculo de categoria.
-export function categoryIcon(shape, color = '#f2f2f2') {
-  const path = SHAPES[shape] || SHAPES.tee;
-  return uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#111"/>
-<g transform="translate(200 205) scale(.72) translate(-200 -250)"><path d="${path}" fill="${color}" stroke="#000" stroke-width="3"/></g></svg>`);
+export function categoryIcon(shape) {
+  const k = { tee: 'tee', hoodie: 'hoodie', jacket: 'hoodie', pants: 'pants', shorts: 'pants', sneaker: 'sneaker', cap: 'cap', bag: 'bag' }[shape] || 'tee';
+  return uri(svgArt(k));
 }
 
 // Banner promocional "arte pronta" (o lojista sobe a arte já com o texto, como nas lojas de referência).

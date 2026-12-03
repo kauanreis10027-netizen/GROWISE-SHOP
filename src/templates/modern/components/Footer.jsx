@@ -131,7 +131,7 @@ export function Footer() {
 
         <div className="footer-bottom ft-bottom">
           <div className="wrap">
-            <span>© {year} {s.company?.legalName || s.name}. Todos os direitos reservados.{s.company?.document ? ` · CNPJ ${s.company.document}` : ''}</span>
+            <span>© {year} {s.company?.legalName || s.name}. Todos os direitos reservados.{s.company?.document ? ` · CNPJ/CPF ${s.company.document}` : ''}{c.address ? ` · ${c.address}` : ''}</span>
             <span className="ft-made">Loja criada com <b>GROWISE SHOP</b></span>
           </div>
         </div>

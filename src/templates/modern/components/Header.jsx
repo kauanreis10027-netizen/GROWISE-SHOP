@@ -2,11 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '../../../lib/router.jsx';
 import { useStore } from '../../../store/StoreContext.jsx';
 import { useCart } from '../../../cart/CartContext.jsx';
+import { useAccount } from '../../../account/AccountContext.jsx';
 import { formatPrice, discountPercent, whatsappLink } from '../../../lib/format.js';
-import { INFO_PAGES } from '../pages/infoPages.js';
+import { INFO_PAGES, pageText } from '../pages/infoPages.js';
 import { Drawer, ExampleChip, StoreLink } from './ui.jsx';
 import { infoLinks } from '../pages/InfoPage.jsx';
 import { Icon } from './Icons.jsx';
+
+function AccountLabel() {
+  const acc = useAccount();
+  return acc.loggedIn
+    ? <span className="desktop-only" style={{ display: 'block', color: 'inherit' }}><strong>Olá, {acc.account.first_name}!</strong><span>Minha conta</span></span>
+    : <span className="desktop-only" style={{ display: 'block', color: 'inherit' }}><strong>Olá! Faça login</strong><span>Ou cadastre-se</span></span>;
+}
 
 function TopBar({ messages, example }) {
   const [i, setI] = useState(0);
@@ -107,7 +115,7 @@ export function Header() {
   const wa = whatsappLink(s.contact?.whatsapp, `Olá! Vim pela loja virtual da ${s.name}.`);
   const messages = (s.topbar?.messages || []).map((m) => String(m || '').trim()).filter(Boolean);
   const showTop = s.topbar?.enabled !== false && messages.length > 0;
-  const pages = INFO_PAGES.filter((p) => p.nav && s.texts?.[p.key]);
+  const pages = INFO_PAGES.filter((p) => p.nav && pageText(s, p.key));
 
   useEffect(() => {
     if (!cats) return undefined;
@@ -123,7 +131,7 @@ export function Header() {
     { to: store.path('produtos'), label: 'Produtos' },
     { to: store.path('contato'), label: 'Contato' },
     ...pages.map((p) => ({ to: store.path(p.slug), label: p.title })),
-    ...infoLinks(store).filter((l) => !pages.some((p) => store.path(p.slug) === l.to)).map((l) => ({ to: l.to, label: l.title })),
+    ...(s.customPages || []).slice(0, 3).map((p) => ({ to: store.path('p/' + p.slug), label: p.title })),
   ];
   const custom = (s.menu || []).map((m) => ({ href: /^https:\/\//.test(m.href) ? m.href : null, label: m.label, to: /^https:\/\//.test(m.href) ? null : (m.href === 'inicio' ? store.base : store.path(m.href.replace(/^\/+/, ''))) }));
   const links = custom.length ? custom : auto.filter((l, i, a) => a.findIndex((x) => x.to === l.to) === i);
@@ -143,9 +151,9 @@ export function Header() {
             </div>
             <div className="desktop-only" style={{ display: 'flex', justifyContent: 'center', width: '100%' }}><SearchBox id="q-desktop" /></div>
             <div className="head-actions">
-              {(!s.capabilities || s.capabilities.customer_accounts) && <Link to={store.path('minha-conta')} className="account" data-testid="account-link">
+              {(!s.capabilities || s.capabilities.customer_accounts || s.capabilities.orders) && !s.preview && <Link to={store.path('minha-conta')} className="account" data-testid="account-link">
                 <Icon.User />
-                <span className="desktop-only" style={{ display: 'block', color: 'inherit' }}><strong>Olá! Faça login</strong><span>Ou cadastre-se</span></span>
+                <AccountLabel />
               </Link>}
               {wa && <a className="head-icon" href={wa} target="_blank" rel="noopener noreferrer" aria-label="Falar no WhatsApp"><Icon.WhatsApp /></a>}
               <button className="head-icon" onClick={() => cart.setDrawerOpen(true)} aria-label={`Carrinho com ${cart.count} ${cart.count === 1 ? 'item' : 'itens'}`} data-testid="cart-button">
@@ -184,7 +192,7 @@ export function Header() {
         </ul>
         <div className="menu-sub">Atendimento</div>
         <ul className="menu-list">
-          {(!s.capabilities || s.capabilities.customer_accounts) && <li><Link to={store.path('minha-conta')}>Minha conta</Link></li>}
+          {(!s.capabilities || s.capabilities.customer_accounts || s.capabilities.orders) && !s.preview && <li><Link to={store.path('minha-conta')}>Minha conta</Link></li>}
           {custom.length > 0 && <li><Link to={store.path('contato')}>Contato</Link></li>}
         </ul>
       </Drawer>

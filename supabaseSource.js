@@ -1,0 +1,180 @@
+// Fonte REAL: dados do GROWISE CONTROL pela Edge Function pública "shop-public" (Etapa 3).
+// A vitrine nunca lê tabelas: a função só devolve o que a loja PUBLICOU no painel do CONTROL
+// (configuração publicada, categorias ativas e produtos publicados, sem custo e sem estoque exato).
+import { presetArt, PROMO_PRESETS } from './categoryArt.js';
+import { config } from '../lib/env.js';
+import { categoriesFromProducts, finalizeProduct, MAX_PURCHASE_QTY } from './contract.js';
+
+export class IntegrationPendingError extends Error {
+  constructor(fn) {
+    super(`Integração pendente: ${fn} ainda não está disponível.`);
+    this.name = 'IntegrationPendingError';
+  }
+}
+
+async function call(body) {
+  let res;
+  try {
+    res = await fetch(`${config.supabaseUrl}/functions/v1/shop-public`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('Sem conexão com a internet.');
+  }
+  const data = await res.json().catch(() => null);
+  if (res.status === 404 && (data?.error === 'not_available' || data?.error === 'product_not_found')) return null;
+  if (res.status === 404 && !data) throw new IntegrationPendingError('shop-public');
+  if (!res.ok || !data || data.ok === false) throw new Error(data?.message || `Falha ao carregar a loja (${res.status}).`);
+  return data.data;
+}
+
+const publicImageUrl = (path) => {
+  if (!path || typeof path !== 'string') return null;
+  if (/^https:\/\//.test(path)) return path;
+  return `${config.supabaseUrl}/storage/v1/object/public/${config.publicBucket}/${path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')}`;
+};
+const publicVideoUrl = (path) => {
+  if (!path || typeof path !== 'string' || /^https?:/.test(path)) return null;
+  return `${config.supabaseUrl}/storage/v1/object/public/${config.videoBucket}/${path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')}`;
+};
+const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+const str = (v) => (typeof v === 'string' ? v.trim() : '');
+const on = (x) => x.enabled !== false;
+
+const mapBanner = (b, i, prefix) => ({
+  id: `${prefix}-${i}`,
+  alt: str(b.title) || str(b.alt),
+  title: str(b.title), subtitle: str(b.subtitle), buttonText: str(b.buttonText),
+  href: str(b.href),
+  // imagem enviada pela loja; sem ela, a arte de fábrica (imagens promocionais prontas)
+  imageUrl: publicImageUrl(b.imagePath) || (PROMO_PRESETS[b.preset] ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(presetArt(b.preset)) : null),
+  tone: !publicImageUrl(b.imagePath) && PROMO_PRESETS[b.preset] ? PROMO_PRESETS[b.preset].tone : 'photo',
+  mobileImageUrl: publicImageUrl(b.mobileImagePath),
+  // banner em vídeo (Etapa 4.2): vídeo + capa (primeiro quadro) para computador e, opcional, celular
+  videoUrl: publicVideoUrl(b.videoPath),
+  videoW: Number(b.videoW) || 0,
+  videoH: Number(b.videoH) || 0,
+  mobileVideoUrl: publicVideoUrl(b.mobileVideoPath),
+  posterUrl: publicImageUrl(b.posterPath),
+  mobilePosterUrl: publicImageUrl(b.mobilePosterPath),
+});
+
+// Configuração publicada no painel (contrato v2 do CONTROL) → modelo da vitrine MODERN
+export function mapStore(raw) {
+  const st = raw.store || {};
+  const c = raw.config || {};
+  const caps = raw.capabilities || {};
+  const sections = list(c.sections).length ? list(c.sections) : [{ type: 'hero' }, { type: 'categories' }, { type: 'products' }, { type: 'promo_banners' }, { type: 'benefits' }];
+  const visible = (t) => sections.some((s) => s.type === t && on(s));
+  const categories = list(raw.categories).map((k) => ({ slug: k.slug, name: k.name, imageUrl: publicImageUrl(k.image_path) }));
+
+  // blocos da página inicial na ordem escolhida pela loja
+  const showcases = [];
+  for (const [i, s] of sections.entries()) {
+    if (!on(s)) continue;
+    if (s.type === 'products') {
+      showcases.push({ id: `new-${i}`, source: 'new', title: str(s.title) || 'Novidades', layout: 'carousel', limit: 12 });
+      showcases.push({ id: `sale-${i}`, source: 'sale', title: 'Ofertas', layout: 'carousel', limit: 12 });
+      for (const k of categories) showcases.push({ id: `cat-${k.slug}`, source: 'category', categorySlug: k.slug, title: k.name, layout: 'carousel', limit: 12 });
+    } else if (s.type === 'promo_banners') showcases.push({ id: `promo-${i}`, type: 'promoBanners' });
+    else if (s.type === 'benefits') showcases.push({ id: `trust-${i}`, type: 'trust' });
+    else if (s.type === 'text_image') showcases.push({ id: `text-${i}`, type: 'textImage', title: str(s.title), text: str(s.text), imageUrl: publicImageUrl(s.imagePath) });
+  }
+
+  const contact = c.contact || {};
+  const company = c.company || {};
+  const pages = list(c.pages).filter((p) => on(p) && str(p.slug) && str(p.body)).map((p) => ({ slug: str(p.slug), title: str(p.title) || str(p.slug), text: str(p.body) }));
+  return {
+    slug: st.slug,
+    name: st.name,
+    logoUrl: publicImageUrl(c.identity?.logoPath) || publicImageUrl(c.identity?.logoPosterPath),
+    // logo animada (Etapa 4.4): vídeo curto em repetição; a capa vale como imagem parada e ícone da aba
+    logoVideoUrl: publicVideoUrl(c.identity?.logoVideoPath),
+    logoShape: c.identity?.logoShape === 'round' ? 'round' : 'original',
+    // menu personalizado (vazio = menu automático: Início, Produtos, Contato e páginas)
+    menu: list(c.menu).filter((m) => on(m) && str(m.label) && str(m.href)).slice(0, 12).map((m) => ({ label: str(m.label), href: str(m.href) })),
+    footerAbout: str(c.footer?.about),
+    template: 'modern',
+    theme: c.theme || {},
+    // barra de avisos só aparece se estiver ligada E tiver ao menos uma mensagem
+    topbar: (() => { const m = (Array.isArray(c.topbar?.messages) ? c.topbar.messages : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 5); return { enabled: c.topbar?.enabled === true && m.length > 0, messages: m }; })(),
+    banners: visible('hero') ? list(c.banners).filter(on).map((b, i) => mapBanner(b, i, 'banner')).filter((b) => b.imageUrl || b.videoUrl) : [],
+    sideBanners: list(c.sideBanners).filter(on).map((b, i) => mapBanner(b, i, 'side')).filter((b) => b.imageUrl),
+    promoBanners: list(c.promoBanners).filter(on).map((b, i) => mapBanner(b, i, 'promo')).filter((b) => b.imageUrl),
+    categories,
+    showCategoryCircles: visible('categories'),
+    showcases,
+    featuredProductIds: [],
+    trust: list(c.benefits).filter((b) => on(b) && str(b.title)).map((b) => ({ icon: str(b.icon) || 'check', title: str(b.title), text: str(b.text) })).slice(0, 8),
+    payments: {},
+    shipping: {},
+    newsletter: { enabled: false },
+    texts: { shipping: str(c.shipping?.text), footer: str(c.seo?.description) },
+    customPages: pages,
+    faq: list(c.faq).filter((x) => str(x.q)).map((x) => ({ q: str(x.q), a: str(x.a) })),
+    seo: { title: str(c.seo?.title), description: str(c.seo?.description) },
+    company: { legalName: str(company.name), document: str(company.cnpj) },
+    contact: { whatsapp: str(contact.whatsapp), email: str(contact.email), address: str(company.address) },
+    social: c.social || {},
+    capabilities: caps,
+    demo: false,
+  };
+}
+
+export function mapProduct(raw) {
+  return finalizeProduct({
+    id: raw.id,
+    name: raw.name,
+    description: raw.description,
+    category: raw.category && raw.category.slug ? { slug: raw.category.slug, name: raw.category.name } : null,
+    price: Number(raw.price),
+    compareAtPrice: raw.compare_at_price != null ? Number(raw.compare_at_price) : null,
+    createdAt: raw.created_at,
+    images: list(raw.images).map((img) => ({ url: publicImageUrl(img.path), alt: img.alt || raw.name, color: img.color || null })),
+    variants: list(raw.variants).map((v) => ({
+      id: v.id,
+      // tamanhos curtos em maiúsculas (p, gg → P, GG); cor com inicial maiúscula (preta → Preta)
+      size: typeof v.size === 'string' && /^[a-z]{1,4}$/i.test(v.size.trim()) ? v.size.trim().toUpperCase() : v.size,
+      color: typeof v.color === 'string' && v.color.trim() ? v.color.trim().charAt(0).toUpperCase() + v.color.trim().slice(1) : v.color,
+      stock: ['available', 'low', 'out'].includes(v.stock) ? v.stock : 'out',
+      maxQty: Math.min(Number(v.max_qty) || 0, MAX_PURCHASE_QTY),
+    })),
+  });
+}
+
+// Monta loja + catálogo a partir da resposta pública (também usado pela prévia do painel do CONTROL)
+export function buildStorefront(raw) {
+  const store = mapStore(raw);
+  const products = list(raw.products).map(mapProduct);
+  // categorias da vitrine: as da loja (ordem do painel) que têm produtos publicados
+  // todas as categorias ATIVAS da loja aparecem (na ordem do painel), mesmo antes de ter produtos;
+  // sem imagem própria, usam a foto do primeiro produto da categoria
+  const fromProducts = categoriesFromProducts(products);
+  const categories = [
+    ...store.categories.map((k) => {
+      const fp = fromProducts.find((x) => x.slug === k.slug);
+      return { slug: k.slug, name: k.name, imageUrl: k.imageUrl || fp?.imageUrl || null, productCount: fp?.productCount || 0 };
+    }),
+    ...fromProducts.filter((x) => !store.categories.some((k) => k.slug === x.slug)),
+  ];
+  return { store, products, categories };
+}
+
+export const supabaseSource = {
+  kind: 'supabase',
+  async getStorefront(slug) {
+    const raw = await call({ action: 'storefront', slug });
+    return raw ? buildStorefront(raw) : null;
+  },
+  async getProduct(slug, productId) {
+    if (!/^[0-9a-f-]{36}$/i.test(productId)) return null;
+    const raw = await call({ action: 'product', slug, product_id: productId });
+    return raw ? mapProduct(raw) : null;
+  },
+  // Cupons só existem a partir da Etapa 5 (checkout). Até lá, a caixa de cupom não aparece.
+  async validateCoupon() {
+    throw new IntegrationPendingError('cupom');
+  },
+};

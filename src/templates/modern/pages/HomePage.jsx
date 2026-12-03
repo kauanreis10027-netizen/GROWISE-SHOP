@@ -48,8 +48,8 @@ function BannerSlider({ banners }) {
   const touch = useRef(null);
   useEffect(() => {
     if (n < 2 || paused) return undefined;
-    // slide com vídeo fica mais tempo na tela
-    const t = setTimeout(() => setI((x) => (x + 1) % n), banners[i]?.videoUrl ? 12000 : 5500);
+    // imagens: 3 s cada; slide com vídeo fica o tempo de uma volta do vídeo (entre 6 e 15 s)
+    const t = setTimeout(() => setI((x) => (x + 1) % n), banners[i]?.videoUrl ? 9000 : 3000);
     return () => clearTimeout(t);
   }, [n, paused, i, banners]);
   const go = (d) => setI((x) => (x + d + n) % n);

@@ -84,7 +84,9 @@ export function mapStore(raw) {
   return {
     slug: st.slug,
     name: st.name,
-    logoUrl: publicImageUrl(c.identity?.logoPath),
+    logoUrl: publicImageUrl(c.identity?.logoPath) || publicImageUrl(c.identity?.logoPosterPath),
+    // logo animada (Etapa 4.4): vídeo curto em repetição; a capa vale como imagem parada e ícone da aba
+    logoVideoUrl: publicVideoUrl(c.identity?.logoVideoPath),
     logoShape: c.identity?.logoShape === 'round' ? 'round' : 'original',
     // menu personalizado (vazio = menu automático: Início, Produtos, Contato e páginas)
     menu: list(c.menu).filter((m) => on(m) && str(m.label) && str(m.href)).slice(0, 12).map((m) => ({ label: str(m.label), href: str(m.href) })),
@@ -142,9 +144,16 @@ export function buildStorefront(raw) {
   const store = mapStore(raw);
   const products = list(raw.products).map(mapProduct);
   // categorias da vitrine: as da loja (ordem do painel) que têm produtos publicados
-  const fromProducts = categoriesFromProducts(products, Object.fromEntries(store.categories.filter((k) => k.imageUrl).map((k) => [k.slug, k.imageUrl])));
-  const order = new Map(store.categories.map((k, i) => [k.slug, i]));
-  const categories = fromProducts.sort((a, b) => (order.get(a.slug) ?? 999) - (order.get(b.slug) ?? 999));
+  // todas as categorias ATIVAS da loja aparecem (na ordem do painel), mesmo antes de ter produtos;
+  // sem imagem própria, usam a foto do primeiro produto da categoria
+  const fromProducts = categoriesFromProducts(products);
+  const categories = [
+    ...store.categories.map((k) => {
+      const fp = fromProducts.find((x) => x.slug === k.slug);
+      return { slug: k.slug, name: k.name, imageUrl: k.imageUrl || fp?.imageUrl || null, productCount: fp?.productCount || 0 };
+    }),
+    ...fromProducts.filter((x) => !store.categories.some((k) => k.slug === x.slug)),
+  ];
   return { store, products, categories };
 }
 

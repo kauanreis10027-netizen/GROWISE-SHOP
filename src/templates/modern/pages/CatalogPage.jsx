@@ -76,7 +76,7 @@ export function CatalogPage({ categorySlug }) {
   const title = category ? category.name : q ? `Resultados para “${q}”` : sort === 'promocoes' ? 'Ofertas' : 'Produtos';
   usePageMeta({ title: `${title} | ${store.store.name}`, description: `${title} na ${store.store.name}.` });
 
-  if (categorySlug && !category) return <NotFoundPage message="Esta categoria não existe ou não tem produtos no momento." />;
+  if (categorySlug && !category) return <NotFoundPage message="Esta categoria não existe." />;
 
   const setParams = (changes) => {
     const p = new URLSearchParams(search);

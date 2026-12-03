@@ -28,12 +28,30 @@ function TopBar({ messages, example }) {
   );
 }
 
+// Logo animada: sem som, em repetição, sem controles. Só baixa depois que a página carregou; com "menos animação"
+// no aparelho (ou economia de dados), mostra a capa parada.
+function LogoVideo({ src, poster, name }) {
+  const [go, setGo] = useState(false);
+  const still = typeof window !== 'undefined' && ((window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || (navigator.connection && navigator.connection.saveData === true));
+  useEffect(() => {
+    if (still) return undefined;
+    if (document.readyState === 'complete') { const t = setTimeout(() => setGo(true), 300); return () => clearTimeout(t); }
+    const on = () => setGo(true);
+    window.addEventListener('load', on, { once: true });
+    const t = setTimeout(on, 2500);
+    return () => { window.removeEventListener('load', on); clearTimeout(t); };
+  }, [still]);
+  if (still || !go) return poster ? <img src={poster} alt={name} /> : <span className="logo-text">{name}</span>;
+  return <video className="logo-video" src={src} poster={poster || undefined} muted loop autoPlay playsInline disablePictureInPicture disableRemotePlayback controls={false} aria-label={name} />;
+}
+
 export function Logo({ className = '' }) {
   const store = useStore();
   const s = store.store;
   return (
-    <Link to={store.base} className={`logo${s.logoUrl && s.logoShape === 'round' ? ' round' : ''} ${className}`} aria-label={`${s.name} — início`} data-testid="logo">
-      {s.logoUrl ? <img src={s.logoUrl} alt={s.name} />
+    <Link to={store.base} className={`logo${(s.logoUrl || s.logoVideoUrl) && s.logoShape === 'round' ? ' round' : ''} ${className}`} aria-label={`${s.name} — início`} data-testid="logo">
+      {s.logoVideoUrl ? <LogoVideo src={s.logoVideoUrl} poster={s.logoUrl} name={s.name} />
+        : s.logoUrl ? <img src={s.logoUrl} alt={s.name} />
         : s.logoPlaceholder ? <span className="logo-ph" data-edit="identidade" role="button"><i aria-hidden="true">＋</i><span>Adicione<br />sua logo</span></span>
         : <span className="logo-text">{s.name}</span>}
     </Link>

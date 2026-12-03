@@ -26,6 +26,22 @@ export function OrderPage({ token }) {
 
   const [paying, setPaying] = useState(false);
   const [payErr, setPayErr] = useState(null);
+  const [pix, setPix] = useState(null);
+  const [copied, setCopied] = useState(false);
+  async function genPix() {
+    setPaying(true); setPayErr(null);
+    try { setPix(await store.source.pixOrder(store.slug, token)); } catch (e) { setPayErr(e.message || 'Não foi possível gerar o Pix.'); }
+    setPaying(false);
+  }
+  async function copyPix() {
+    try { await navigator.clipboard.writeText(pix.qr_code); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* sem permissão: o código fica selecionável */ }
+  }
+  // enquanto o Pix está na tela, confere o pedido a cada 5 s (o Mercado Pago avisa o servidor quando o Pix é pago)
+  useEffect(() => {
+    if (!pix) return undefined;
+    const t = setInterval(() => store.source.getOrder(store.slug, token).then((order) => order && setState((x) => ({ ...x, order }))).catch(() => {}), 5000);
+    return () => clearInterval(t);
+  }, [pix, store.slug, token]); // eslint-disable-line react-hooks/exhaustive-deps
   async function pay() {
     setPaying(true); setPayErr(null);
     try { window.location.href = await store.source.payOrder(store.slug, token); }
@@ -69,7 +85,7 @@ export function OrderPage({ token }) {
           <span className="ok"><Icon.Check /></span>
           <div>
             <h1>Pedido nº {o.number} recebido!</h1>
-            <p>Obrigado, {o.first_name}! {o.can_pay ? 'Falta só pagar: use o botão abaixo (Pix ou cartão).' : 'Seus produtos estão reservados.'} Este pedido também fica em “Minha conta”, onde você acompanha cada etapa.</p>
+            <p>Obrigado, {o.first_name}! {o.can_pay ? 'Falta só pagar: use o Pix (QR Code) ou o cartão logo abaixo.' : 'Seus produtos estão reservados.'} Este pedido também fica em “Minha conta”, onde você acompanha cada etapa.</p>
           </div>
         </div>
       )}
@@ -94,7 +110,21 @@ export function OrderPage({ token }) {
           )}
           {o.can_pay && (
             <div className="order-pay" data-testid="order-pay">
-              <button type="button" className="btn block co-submit" onClick={pay} disabled={paying} data-testid="pay-now">{paying ? 'Abrindo o Mercado Pago…' : `Pagar ${formatPrice(Number(o.total))} com Pix ou cartão`}</button>
+              <strong className="order-pay-t">Pagar {formatPrice(Number(o.total))}</strong>
+              {!pix ? (
+                <button type="button" className="btn block co-submit" onClick={genPix} disabled={paying} data-testid="pay-pix">{paying ? 'Gerando Pix…' : 'Pagar com Pix'}</button>
+              ) : (
+                <div className="pix" data-testid="pix-box">
+                  {pix.qr_code_base64 && <img className="pix-qr" src={`data:image/png;base64,${pix.qr_code_base64}`} alt="QR Code do Pix" />}
+                  <ol className="pix-steps"><li>Abra o app do seu banco e escolha <b>Pix</b>.</li><li><span className="pix-desk">Aponte a câmera para o QR Code</span><span className="pix-mob">Escolha <b>Pix copia e cola</b></span> e confirme o pagamento.</li><li>Pronto: esta página confirma sozinha em alguns segundos.</li></ol>
+                  {pix.qr_code && <>
+                    <input className="pix-code" readOnly value={pix.qr_code} onFocus={(e) => e.target.select()} aria-label="Código Pix copia e cola" />
+                    <button type="button" className="btn block" onClick={copyPix} data-testid="pix-copy">{copied ? 'Código copiado ✓' : 'Copiar código Pix'}</button>
+                  </>}
+                  {pix.expires_at && <small>Válido até {when(pix.expires_at)}.</small>}
+                </div>
+              )}
+              <button type="button" className="btn outline block" onClick={pay} disabled={paying} data-testid="pay-now">Pagar com cartão (até 12x)</button>
               <small>Pagamento seguro pelo Mercado Pago. A confirmação aparece aqui sozinha.</small>
               {o.mp_status && o.mp_status !== 'approved' && <small className="order-mp">{o.mp_status === 'pending' || o.mp_status === 'in_process' ? 'Pagamento em análise no Mercado Pago. Assim que for aprovado, o pedido atualiza.' : 'O último pagamento não foi aprovado. Você pode tentar de novo.'}</small>}
               {payErr && <div className="notice error">{payErr}</div>}

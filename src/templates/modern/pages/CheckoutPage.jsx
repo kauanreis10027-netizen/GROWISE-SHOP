@@ -154,10 +154,7 @@ export function CheckoutPage() {
       writeJSON(`growise-shop:orders:${store.slug}`, [{ number: res.number, token: res.token, at: new Date().toISOString() }, ...(Array.isArray(mine) ? mine : [])].slice(0, 20));
       cart.clear();
       try { sessionStorage.setItem('growise-shop:just-ordered', res.token); } catch { /* sem sessionStorage */ }
-      // loja com Mercado Pago conectado: vai direto para o pagamento (Pix ou cartão)
-      if (online && store.source.payOrder) {
-        try { window.location.href = await store.source.payOrder(store.slug, res.token); return; } catch { /* abre o pedido, que tem o botão de pagar */ }
-      }
+      // a página do pedido abre com o Pix (QR Code e copia e cola) e a opção de cartão
       navigate(store.path(`pedido/${res.token}`));
     } catch (err) {
       if (err.code === 'session_invalid') acc.expired();   // volta para a tela de login, carrinho mantido
@@ -253,7 +250,7 @@ export function CheckoutPage() {
             <div className="co-pay" data-testid="checkout-payment">
               <strong>Pix ou cartão, pelo Mercado Pago</strong>
               {online
-                ? <span>Ao clicar em <b>Fazer pedido</b>, você vai para o ambiente seguro do Mercado Pago para pagar com Pix ou cartão (em até 12x). A confirmação é automática.</span>
+                ? <span>Depois de fazer o pedido, você paga com <b>Pix</b> (QR Code ou copia e cola, direto nesta página) ou <b>cartão em até 12x</b> pelo Mercado Pago. A confirmação é automática.</span>
                 : <span>O pagamento online desta loja está em ativação. Ao fazer o pedido, seus produtos ficam <b>reservados por 72 horas</b> e o pagamento aparece no acompanhamento do pedido.</span>}
             </div>
           </section>

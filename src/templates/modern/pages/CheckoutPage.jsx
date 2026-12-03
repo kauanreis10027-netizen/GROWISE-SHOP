@@ -154,6 +154,10 @@ export function CheckoutPage() {
       writeJSON(`growise-shop:orders:${store.slug}`, [{ number: res.number, token: res.token, at: new Date().toISOString() }, ...(Array.isArray(mine) ? mine : [])].slice(0, 20));
       cart.clear();
       try { sessionStorage.setItem('growise-shop:just-ordered', res.token); } catch { /* sem sessionStorage */ }
+      // loja com Mercado Pago conectado: vai direto para o pagamento (Pix ou cartão)
+      if (online && store.source.payOrder) {
+        try { window.location.href = await store.source.payOrder(store.slug, res.token); return; } catch { /* abre o pedido, que tem o botão de pagar */ }
+      }
       navigate(store.path(`pedido/${res.token}`));
     } catch (err) {
       if (err.code === 'session_invalid') acc.expired();   // volta para a tela de login, carrinho mantido
@@ -171,6 +175,7 @@ export function CheckoutPage() {
     </label>
   );
   const pickup = s.contact?.address;
+  const online = !!(s.capabilities?.pix || s.capabilities?.card);
   const methods = shippingMethods(s.shippingTable);
   const quote = quoteShipping(s.shippingTable, f.delivery, f.uf, f.city, cart.subtotal);
   const shipPrice = quote.ok ? quote.price : 0;
@@ -247,7 +252,9 @@ export function CheckoutPage() {
             <h2><b>3</b> Pagamento</h2>
             <div className="co-pay" data-testid="checkout-payment">
               <strong>Pix ou cartão, pelo Mercado Pago</strong>
-              <span>O pagamento online desta loja está em ativação. Ao fazer o pedido, seus produtos ficam <b>reservados por 72 horas</b> e o pagamento aparece no acompanhamento do pedido.</span>
+              {online
+                ? <span>Ao clicar em <b>Fazer pedido</b>, você vai para o ambiente seguro do Mercado Pago para pagar com Pix ou cartão (em até 12x). A confirmação é automática.</span>
+                : <span>O pagamento online desta loja está em ativação. Ao fazer o pedido, seus produtos ficam <b>reservados por 72 horas</b> e o pagamento aparece no acompanhamento do pedido.</span>}
             </div>
           </section>
         </div>
@@ -273,7 +280,7 @@ export function CheckoutPage() {
             </label>
             <E k="terms" />
             {fail && <div className="notice error" role="alert" data-testid="checkout-error">{fail}</div>}
-            <button type="submit" className="btn block co-submit" disabled={sending} data-testid="place-order">{sending ? 'Enviando pedido…' : 'Fazer pedido'}</button>
+            <button type="submit" className="btn block co-submit" disabled={sending} data-testid="place-order">{sending ? 'Enviando pedido…' : online ? 'Fazer pedido e pagar' : 'Fazer pedido'}</button>
             <p className="co-legal">Você pode desistir da compra em até 7 dias após receber (Código de Defesa do Consumidor). Veja <Link to={store.path('trocas-e-devolucoes')}>Trocas e devoluções</Link>.</p>
           </section>
         </aside>

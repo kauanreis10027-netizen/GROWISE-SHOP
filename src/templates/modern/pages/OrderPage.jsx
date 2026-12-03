@@ -24,13 +24,23 @@ export function OrderPage({ token }) {
   const [fresh] = useState(() => { try { const t = sessionStorage.getItem('growise-shop:just-ordered'); if (t === token) sessionStorage.removeItem('growise-shop:just-ordered'); return t === token; } catch { return false; } });
   usePageMeta({ title: state.order ? `Pedido nº ${state.order.number} | ${s.name}` : `Seu pedido | ${s.name}` });
 
+  const [paying, setPaying] = useState(false);
+  const [payErr, setPayErr] = useState(null);
+  async function pay() {
+    setPaying(true); setPayErr(null);
+    try { window.location.href = await store.source.payOrder(store.slug, token); }
+    catch (e) { setPayErr(e.message || 'Não foi possível abrir o pagamento.'); setPaying(false); }
+  }
   useEffect(() => {
     let alive = true;
+    // voltou do Mercado Pago: o servidor confere o pagamento na API antes de mostrar o pedido
+    const back = typeof location !== 'undefined' && /[?&]pagamento=1/.test(location.search);
+    const pre = back && store.source.checkPayment ? store.source.checkPayment(store.slug, token) : Promise.resolve();
     const load = () => (store.source.getOrder ? store.source.getOrder(store.slug, token) : Promise.resolve(null))
       .then((order) => alive && setState({ loading: false, order, error: null }))
       .catch((e) => alive && setState((x) => ({ ...x, loading: false, error: e.message || 'Não foi possível carregar o pedido.' })));
-    load();
-    const t = setInterval(load, 60000);   // atualiza sozinho enquanto a página está aberta
+    pre.then(load);
+    const t = setInterval(load, back ? 15000 : 60000);   // atualiza sozinho enquanto a página está aberta
     return () => { alive = false; clearInterval(t); };
   }, [store.slug, token]);
 
@@ -59,7 +69,7 @@ export function OrderPage({ token }) {
           <span className="ok"><Icon.Check /></span>
           <div>
             <h1>Pedido nº {o.number} recebido!</h1>
-            <p>Obrigado, {o.first_name}! Seus produtos estão reservados. Este pedido também fica em “Minha conta”, onde você acompanha cada etapa.</p>
+            <p>Obrigado, {o.first_name}! {o.can_pay ? 'Falta só pagar: use o botão abaixo (Pix ou cartão).' : 'Seus produtos estão reservados.'} Este pedido também fica em “Minha conta”, onde você acompanha cada etapa.</p>
           </div>
         </div>
       )}
@@ -81,6 +91,14 @@ export function OrderPage({ token }) {
                 </li>
               ))}
             </ol>
+          )}
+          {o.can_pay && (
+            <div className="order-pay" data-testid="order-pay">
+              <button type="button" className="btn block co-submit" onClick={pay} disabled={paying} data-testid="pay-now">{paying ? 'Abrindo o Mercado Pago…' : `Pagar ${formatPrice(Number(o.total))} com Pix ou cartão`}</button>
+              <small>Pagamento seguro pelo Mercado Pago. A confirmação aparece aqui sozinha.</small>
+              {o.mp_status && o.mp_status !== 'approved' && <small className="order-mp">{o.mp_status === 'pending' || o.mp_status === 'in_process' ? 'Pagamento em análise no Mercado Pago. Assim que for aprovado, o pedido atualiza.' : 'O último pagamento não foi aprovado. Você pode tentar de novo.'}</small>}
+              {payErr && <div className="notice error">{payErr}</div>}
+            </div>
           )}
           {deadline && <p className="order-note">Os produtos estão reservados para você até <b>{deadline}</b>. Depois disso, se o pagamento não for confirmado, o pedido é cancelado automaticamente.</p>}
           {o.tracking_code && (

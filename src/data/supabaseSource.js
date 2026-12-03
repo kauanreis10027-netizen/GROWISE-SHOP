@@ -12,10 +12,10 @@ export class IntegrationPendingError extends Error {
   }
 }
 
-async function call(body) {
+async function call(body, fn = 'shop-public') {
   let res;
   try {
-    res = await fetch(`${config.supabaseUrl}/functions/v1/shop-public`, {
+    res = await fetch(`${config.supabaseUrl}/functions/v1/${fn}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -197,6 +197,9 @@ export const supabaseSource = {
     remove: (slug, session, password) => call({ action: 'delete_account', slug, session, password }),
   },
   // Acompanhamento do pedido pelo código do link
+  // Etapa 6: pagamento no Mercado Pago (o servidor cria o checkout e confere o pagamento na API do Mercado Pago)
+  async payOrder(slug, token) { return (await call({ action: 'pay', slug, token }, 'shop-mp')).url; },
+  async checkPayment(slug, token) { return call({ action: 'check', slug, token }, 'shop-mp').catch(() => null); },
   async getOrder(slug, token) {
     if (!/^[A-Za-z0-9]{24}$/.test(token || '')) return null;
     try { const o = await call({ action: 'order', slug, token }); return o && { ...o, items: list(o.items).map((i) => ({ ...i, imageUrl: publicImageUrl(i.image_path) })) }; } catch (e) { if (e.code === 'order_not_found') return null; throw e; }

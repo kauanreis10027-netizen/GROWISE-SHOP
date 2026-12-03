@@ -68,6 +68,22 @@ export function CheckoutPage() {
     return () => { alive = false; };
   }, [f.cep, f.delivery]);
 
+  // frete real (Melhor Envio): cotado no servidor com a conta da loja assim que o CEP fica completo
+  const meOn = !!s.capabilities?.me_shipping;
+  const [me, setMe] = useState({ loading: false, list: null, error: null, cep: '' });
+  const [meSel, setMeSel] = useState(null);
+  const cartKey = cart.items.map((i) => `${i.variantId}x${i.qty}`).join(',');
+  useEffect(() => {
+    const d = digits(f.cep);
+    if (!meOn || f.delivery !== 'entrega' || d.length !== 8 || !store.source.shippingQuote) { setMe((x) => (x.list || x.error ? { loading: false, list: null, error: null, cep: '' } : x)); return undefined; }
+    let alive = true;
+    setMe({ loading: true, list: null, error: null, cep: d });
+    store.source.shippingQuote(store.slug, d, cart.items.map((i) => ({ variant_id: i.variantId, qty: i.qty })))
+      .then((list) => { if (!alive) return; setMe({ loading: false, list, error: list.length ? null : 'Nenhuma transportadora atende este CEP.', cep: d }); setMeSel((cur) => (list.some((o) => o.id === cur) ? cur : list[0]?.id ?? null)); })
+      .catch((e) => alive && setMe({ loading: false, list: null, error: e.message || 'Não foi possível calcular o frete.', cep: d }));
+    return () => { alive = false; };
+  }, [meOn, f.cep, f.delivery, cartKey, store.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!cart.items.length) {
     return (
       <div className="wrap co-empty" data-testid="checkout-empty">
@@ -123,6 +139,7 @@ export function CheckoutPage() {
       if (!UFS.includes(f.uf)) e.uf = 'Escolha o estado.';
     }
     if (f.delivery === 'entrega' && !methods.delivery) e.delivery = 'Esta loja ainda não faz entregas. Escolha retirar na loja.';
+    else if (f.delivery === 'entrega' && meOn && !e.cep && !quote.ok) e.delivery = me.loading ? 'Aguarde o cálculo do frete.' : 'Escolha uma opção de frete.';
     else if (f.delivery === 'entrega' && !e.uf && !quote.ok) e.uf = 'A loja ainda não entrega neste endereço.';
     if (f.delivery === 'retirada' && !methods.pickup) e.delivery = 'Esta loja não tem retirada no local.';
     if (!f.terms) e.terms = 'É preciso aceitar os termos para fazer o pedido.';
@@ -146,6 +163,7 @@ export function CheckoutPage() {
         delivery: f.delivery, notes: f.notes.trim() || undefined,
         address: f.delivery === 'entrega' ? { cep: digits(f.cep), street: f.street.trim(), number: f.number.trim(), complement: f.complement.trim(), district: f.district.trim(), city: f.city.trim(), uf: f.uf } : undefined,
         items: cart.items.map((i) => ({ variant_id: i.variantId, qty: i.qty })),
+        shipping_service: meOn && f.delivery === 'entrega' ? meSel : undefined,
       };
       const res = await store.source.createOrder(store.slug, order, acc.session);
       // guarda os dados no aparelho para a próxima compra e o link do pedido
@@ -173,8 +191,12 @@ export function CheckoutPage() {
   );
   const pickup = s.contact?.address;
   const online = !!(s.capabilities?.pix || s.capabilities?.card);
-  const methods = shippingMethods(s.shippingTable);
-  const quote = quoteShipping(s.shippingTable, f.delivery, f.uf, f.city, cart.subtotal);
+  const tableMethods = shippingMethods(s.shippingTable);
+  const methods = { ...tableMethods, delivery: meOn || tableMethods.delivery };
+  const meOpt = me.list?.find((o) => o.id === meSel);
+  const quote = meOn && f.delivery === 'entrega'
+    ? (meOpt ? { ok: true, price: meOpt.price, label: meOpt.name, days: meOpt.days ? `${meOpt.days} dia(s) úteis` : null } : { ok: false })
+    : quoteShipping(s.shippingTable, f.delivery, f.uf, f.city, cart.subtotal);
   const shipPrice = quote.ok ? quote.price : 0;
 
   return (
@@ -206,7 +228,7 @@ export function CheckoutPage() {
               {methods.delivery && (
                 <label className={`co-opt${f.delivery === 'entrega' ? ' on' : ''}`}>
                   <input type="radio" name="delivery" value="entrega" checked={f.delivery === 'entrega'} onChange={set('delivery')} />
-                  <span><strong>Receber em casa</strong><small>{f.delivery === 'entrega' && quote.ok ? `${quote.label}: ${quote.price > 0 ? formatPrice(quote.price) : 'grátis'}${quote.days ? ' · ' + quote.days : ''}` : 'Informe o CEP para ver o valor e o prazo.'}</small></span>
+                  <span><strong>Receber em casa</strong><small>{meOn ? 'Correios e transportadoras: escolha abaixo depois de informar o CEP.' : f.delivery === 'entrega' && quote.ok ? `${quote.label}: ${quote.price > 0 ? formatPrice(quote.price) : 'grátis'}${quote.days ? ' · ' + quote.days : ''}` : 'Informe o CEP para ver o valor e o prazo.'}</small></span>
                 </label>
               )}
               {methods.pickup && (
@@ -217,7 +239,7 @@ export function CheckoutPage() {
               )}
             </div>
             <E k="delivery" />
-            {f.delivery === 'entrega' && f.uf && f.city && !quote.ok && <div className="notice error" data-testid="no-delivery">A loja ainda não entrega em {f.city}/{f.uf}.{methods.pickup ? ' Você pode escolher retirar na loja.' : ''}</div>}
+            {!meOn && f.delivery === 'entrega' && f.uf && f.city && !quote.ok && <div className="notice error" data-testid="no-delivery">A loja ainda não entrega em {f.city}/{f.uf}.{methods.pickup ? ' Você pode escolher retirar na loja.' : ''}</div>}
             {f.delivery === 'entrega' && (
               <>
                 <div className="co-row co-row-cep">
@@ -241,6 +263,20 @@ export function CheckoutPage() {
                   </label>
                 </div>
               </>
+            )}
+            {meOn && f.delivery === 'entrega' && (me.loading || me.list || me.error) && (
+              <div className="co-ship" data-testid="me-options">
+                {me.loading && <p className="co-hint">Calculando o frete…</p>}
+                {me.list && <span className="co-ship-t">Escolha o frete</span>}
+                {me.error && <div className="notice error">{me.error}</div>}
+                {me.list && me.list.map((o) => (
+                  <label key={o.id} className={`co-opt co-ship-opt${meSel === o.id ? ' on' : ''}`}>
+                    <input type="radio" name="me_service" checked={meSel === o.id} onChange={() => setMeSel(o.id)} />
+                    <span><strong>{o.name}</strong><small>{o.days ? `Entrega em até ${o.days} dia(s) úteis` : 'Prazo informado pela transportadora'}</small></span>
+                    <b>{o.price > 0 ? formatPrice(o.price) : 'Grátis'}</b>
+                  </label>
+                ))}
+              </div>
             )}
             <label className="co-field"><span>Observação (opcional)</span><textarea name="notes" rows={2} maxLength={500} value={f.notes} onChange={set('notes')} placeholder="Ex.: entregar depois das 18h" /></label>
           </section>

@@ -201,6 +201,7 @@ export const supabaseSource = {
   // Acompanhamento do pedido pelo código do link
   // Etapa 6: pagamento no Mercado Pago (o servidor cria o checkout e confere o pagamento na API do Mercado Pago)
   async payOrder(slug, token) { return (await call({ action: 'pay', slug, token }, 'shop-mp')).url; },
+  async shippingQuote(slug, cep, items) { return (await call({ action: 'shipping', slug, cep, items })).options || []; },
   async pixOrder(slug, token) { return call({ action: 'pix', slug, token }, 'shop-mp'); },
   async checkPayment(slug, token) { return call({ action: 'check', slug, token }, 'shop-mp').catch(() => null); },
   async getOrder(slug, token) {

@@ -42,6 +42,8 @@ const publicVideoUrl = (path) => {
 const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const on = (x) => x.enabled !== false;
+// arte de fábrica sugerida para cada tipo de categoria (pelo nome ou endereço da categoria)
+const AUTO_PRESETS = [[/bon[eé]/, 'bones'], [/acess/, 'acessorios'], [/jaquet|blus|moletom|casaco/, 'jaquetas'], [/camis|camiset/, 'camisetas'], [/cal[cç]a|bermud|short/, 'calcas'], [/t[eê]nis|cal[cç]ad|sapat/, 'calcados']];
 
 const mapBanner = (b, i, prefix) => ({
   id: `${prefix}-${i}`,
@@ -80,7 +82,6 @@ export function mapStore(raw) {
       return mapBanner(b ? { ...b, preset: PROMO_PRESETS[b.preset] ? b.preset : def.preset, href: b.href || def.href } : def, i, 'promo');
     });
   })();
-  const promoPairs = Math.floor(promoList.length / 2);
   const promoOn = visible('promo_banners');
   let nextPair = 1;
   // blocos da página inicial na ordem escolhida pela loja
@@ -93,7 +94,8 @@ export function mapStore(raw) {
       // os pares extras de imagens promocionais entram sozinhos entre as vitrines de categoria (a cada 2 vitrines)
       categories.forEach((k, ci) => {
         showcases.push({ id: `cat-${k.slug}`, source: 'category', categorySlug: k.slug, title: k.name, layout: 'carousel', limit: 12 });
-        if (promoOn && ci % 2 === 1 && nextPair < promoPairs) showcases.push({ id: `promo-pair-${nextPair}`, type: 'promoBanners', pair: nextPair++ });
+        // vaga para um par extra; se a loja não tiver imagens para ele, o bloco não aparece
+        if (promoOn && ci % 2 === 1 && nextPair < 6) showcases.push({ id: `promo-pair-${nextPair}`, type: 'promoBanners', pair: nextPair++ });
       });
     } else if (s.type === 'promo_banners') showcases.push({ id: `promo-${i}`, type: 'promoBanners', pair: 0 });
     else if (s.type === 'benefits') showcases.push({ id: `trust-${i}`, type: 'trust' });
@@ -174,13 +176,29 @@ export function buildStorefront(raw) {
   // todas as categorias ATIVAS da loja aparecem (na ordem do painel), mesmo antes de ter produtos;
   // sem imagem própria, usam a foto do primeiro produto da categoria
   const fromProducts = categoriesFromProducts(products);
+  // círculo da categoria: a imagem que a loja enviou; se for o desenho padrão, a foto de um produto da categoria
+  const isDefaultArt = (url) => !url || /\/categories\/padrao-/.test(url);
   const categories = [
     ...store.categories.map((k) => {
       const fp = fromProducts.find((x) => x.slug === k.slug);
-      return { slug: k.slug, name: k.name, imageUrl: k.imageUrl || fp?.imageUrl || null, productCount: fp?.productCount || 0 };
+      return { slug: k.slug, name: k.name, imageUrl: (isDefaultArt(k.imageUrl) ? fp?.imageUrl : k.imageUrl) || k.imageUrl || null, productCount: fp?.productCount || 0 };
     }),
     ...fromProducts.filter((x) => !store.categories.some((k) => k.slug === x.slug)),
   ];
+  store.categories = store.categories.map((k) => ({ ...k, imageUrl: categories.find((x) => x.slug === k.slug)?.imageUrl || k.imageUrl }));
+
+  // pares extras de imagens promocionais: se a loja só tem o par principal, a vitrine monta sozinha
+  // "Nossa coleção de ..." para as categorias com produtos (arte de fábrica que combina com a categoria)
+  if (store.promoBanners.length <= 2) {
+    const used = new Set(store.promoBanners.filter(Boolean).map((b) => b.href));
+    const auto = categories.filter((k) => k.productCount > 0 && !used.has(`categoria/${k.slug}`)).map((k) => {
+      const key = `${k.slug} ${k.name}`.toLowerCase();
+      const preset = (AUTO_PRESETS.find(([re]) => re.test(key)) || [])[1];
+      return preset ? { preset, title: `NOSSA COLEÇÃO DE ${k.name.toUpperCase()}`, href: `categoria/${k.slug}` } : null;
+    }).filter(Boolean);
+    const even = auto.slice(0, auto.length - (auto.length % 2)).slice(0, 8);
+    store.promoBanners = [...store.promoBanners, ...even.map((b, i) => mapBanner(b, i + 2, 'promo'))];
+  }
   return { store, products, categories };
 }
 

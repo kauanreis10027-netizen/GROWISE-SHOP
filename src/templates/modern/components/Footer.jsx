@@ -5,7 +5,6 @@ import { whatsappLink } from '../../../lib/format.js';
 import { infoLinks } from '../pages/InfoPage.jsx';
 import { safeUrl } from './ui.jsx';
 import { Icon } from './Icons.jsx';
-import { Logo } from './Header.jsx';
 
 export { safeUrl };
 
@@ -67,6 +66,35 @@ function FooterCol({ title, children }) {
   );
 }
 
+// Newsletter pequena da coluna do rodapé (mesmo cadastro do bloco grande)
+function MiniNewsletter() {
+  const store = useStore();
+  const s = store.store;
+  const [email, setEmail] = useState('');
+  const [state, setState] = useState({ busy: false, ok: false, error: '' });
+  const send = async (e) => {
+    e.preventDefault();
+    if (state.busy) return;
+    if (!store.source?.newsletter || s.preview || s.demo) { setState({ busy: false, ok: true, error: '' }); return; }
+    setState({ busy: true, ok: false, error: '' });
+    try { await store.source.newsletter(s.slug, email.trim()); setState({ busy: false, ok: true, error: '' }); setEmail(''); }
+    catch (err) { setState({ busy: false, ok: false, error: err?.message || 'Não foi possível cadastrar agora.' }); }
+  };
+  if (state.ok) return <p className="ft-nl-ok" role="status">✓ E-mail cadastrado!</p>;
+  return (
+    <>
+      <form className="ft-nl" onSubmit={send}>
+        <label htmlFor="ft-nl-email" className="sr-only">Seu e-mail</label>
+        <input id="ft-nl-email" type="email" required maxLength={160} placeholder="Cadastre seu e-mail..." value={email} onChange={(e) => setEmail(e.target.value)} />
+        <button type="submit" disabled={state.busy}>{state.busy ? '...' : 'Enviar'}</button>
+      </form>
+      {state.error && <p className="ft-nl-err" role="alert">{state.error}</p>}
+    </>
+  );
+}
+
+// Rodapé no formato das lojas de referência: 3 colunas (Departamentos, Entre em contato, Newsletter),
+// faixa de meios de pagamento e de envio, e a linha de direitos.
 export function Footer() {
   const store = useStore();
   const s = store.store;
@@ -78,76 +106,50 @@ export function Footer() {
   const methods = (s.payments?.methods || []).filter((m) => PAY_LABELS[m]);
   const carriers = s.shipping?.carriers || [];
   const year = new Date().getFullYear();
-  const about = s.footerAbout || s.texts?.footer;
-  const cats = store.categories.slice(0, 8);
-  const hasContact = wa || c.email || c.address || c.hours;
-  const viaWhatsApp = s.capabilities && !s.capabilities.checkout;
+  const freeAbove = Number(s.shippingTable?.freeAbove) || s.shipping?.freeShippingAbove || 0;
+  const money = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
   return (
     <>
       <Newsletter />
-      <footer className="footer ft" data-testid="footer">
-        <div className="wrap ft-brand">
-          <div className="ft-id">
-            <Logo />
-            {about && <p className={`footer-about${s.footerExample ? ' is-example' : ''}`} {...(s.footerExample ? { 'data-edit': 'informacoes' } : {})}>{about}</p>}
-            {socials.length > 0 && (
-              <div className="social" aria-label="Redes sociais">
-                {socials.map(([k, label, Ico]) => <a key={k} href={safeUrl(s.social[k])} target="_blank" rel="noopener noreferrer" aria-label={label}><Ico /></a>)}
-              </div>
-            )}
-          </div>
-          {wa ? (
-            <div className="ft-cta">
-              <span className="ft-cta-k">Atendimento</span>
-              <strong>Ficou com dúvida? Fale com a gente.</strong>
-              {c.hours && <span className="ft-cta-s">{c.hours}</span>}
-              <a className="ft-wa" href={wa} target="_blank" rel="noopener noreferrer"><Icon.WhatsApp /> Chamar no WhatsApp</a>
-            </div>
-          ) : s.preview && (
-            <div className="ft-cta is-example" data-edit="informacoes" role="button">
-              <span className="ft-cta-k">Atendimento</span>
-              <strong>Seu WhatsApp aparece aqui</strong>
-              <span className="ft-cta-s">Preencha em “Contato e entrega”.</span>
-              <span className="ft-wa"><Icon.WhatsApp /> Chamar no WhatsApp</span>
-            </div>
-          )}
-        </div>
-
-        <div className="wrap ft-cols">
-          {cats.length > 0 && (
-            <FooterCol title="Departamentos">
-              <ul>
-                {cats.map((cat) => <li key={cat.slug}><Link to={store.path(`categoria/${cat.slug}`)}>{cat.name}</Link></li>)}
-                <li><Link to={store.path('produtos')} className="ft-all">Ver todos os produtos</Link></li>
-              </ul>
-            </FooterCol>
-          )}
-          <FooterCol title="Institucional">
+      <footer className="footer ft ft2" data-testid="footer">
+        <div className="wrap ft-cols ft2-cols">
+          <FooterCol title="Departamentos">
             <ul>
               <li><Link to={store.base}>Início</Link></li>
-              {infoLinks(store).map((l) => <li key={l.key}><Link to={l.to}>{l.title}</Link></li>)}
+              <li><Link to={store.path('produtos')}>Produtos</Link></li>
               <li><Link to={store.path('contato')}>Contato</Link></li>
+              {infoLinks(store).filter((l) => ['trocas-e-devolucoes', 'privacidade', 'termos-de-uso'].includes(l.key)).map((l) => <li key={l.key}><Link to={l.to}>{l.title}</Link></li>)}
             </ul>
           </FooterCol>
-          <FooterCol title="Atendimento">
+          <FooterCol title="Entre em contato">
             <ul className="ft-contact">
               {wa && <li><Icon.WhatsApp /><a href={wa} target="_blank" rel="noopener noreferrer">{waLabel || 'WhatsApp'}</a></li>}
               {c.email && <li><Icon.Mail /><a href={`mailto:${c.email}`}>{c.email}</a></li>}
               {c.address && <li><Icon.Pin /><span>{c.address}</span></li>}
               {c.hours && <li><Icon.Clock /><span>{c.hours}</span></li>}
-              {!hasContact && <li className="ft-muted">{s.preview ? <span data-edit="informacoes" className="is-example-inline">Seus contatos aparecem aqui</span> : <Link to={store.path('contato')}>Fale com a loja</Link>}</li>}
+              {!wa && !c.email && !c.address && <li><Link to={store.path('contato')}>Fale com a loja</Link></li>}
             </ul>
+            {socials.length > 0 && (
+              <div className="social" aria-label="Redes sociais">
+                {socials.map(([k, label, Ico]) => <a key={k} href={safeUrl(s.social[k])} target="_blank" rel="noopener noreferrer" aria-label={label}><Ico /></a>)}
+              </div>
+            )}
           </FooterCol>
-          <FooterCol title="Compra segura">
-            <ul className="ft-contact">
-              <li><Icon.Shield /><span>Site protegido com conexão segura (HTTPS)</span></li>
-              {viaWhatsApp
-                ? <li><Icon.Card /><span>Seus dados protegidos conforme a LGPD</span></li>
-                : <li><Icon.Card /><span>Pagamento por Pix ou cartão no Mercado Pago</span></li>}
-              {(Number(s.shippingTable?.freeAbove) || s.shipping?.freeShippingAbove) > 0 && <li><Icon.Truck /><span>Frete grátis acima de {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(s.shippingTable?.freeAbove) || s.shipping.freeShippingAbove)}</span></li>}
-            </ul>
-          </FooterCol>
+          {s.newsletter?.enabled ? (
+            <FooterCol title="Newsletter">
+              <MiniNewsletter />
+              <p className="ft-small">Receba lançamentos e ofertas da {s.name}.</p>
+            </FooterCol>
+          ) : (
+            <FooterCol title="Compra segura">
+              <ul className="ft-contact">
+                <li><Icon.Shield /><span>Site protegido com conexão segura (HTTPS)</span></li>
+                <li><Icon.Card /><span>{methods.length ? 'Pagamento por Pix ou cartão no Mercado Pago' : 'Seus dados protegidos conforme a LGPD'}</span></li>
+                {freeAbove > 0 && <li><Icon.Truck /><span>Frete grátis acima de {money(freeAbove)}</span></li>}
+              </ul>
+            </FooterCol>
+          )}
         </div>
 
         {(methods.length > 0 || carriers.length > 0) && (

@@ -142,9 +142,9 @@ export function CheckoutPage() {
     if (f.name.trim().length < 3 || !f.name.trim().includes(' ')) e.name = 'Informe nome e sobrenome.';
     if (![10, 11].includes(digits(f.phone).length)) e.phone = 'Informe o WhatsApp com DDD.';
     if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) e.email = 'E-mail inválido.';
-    const needCpf = meOn && f.delivery === 'entrega';   // transportadora exige o CPF do destinatário (envio sem nota fiscal)
-    if (needCpf && !digits(f.cpf)) e.cpf = 'Informe seu CPF: a transportadora exige para enviar.';
-    else if (f.cpf && !cpfOk(f.cpf)) e.cpf = 'CPF inválido. Confira os números.';
+    // CPF obrigatório em todo pedido (a etiqueta e a declaração de conteúdo exigem o CPF de quem recebe)
+    if (!digits(f.cpf)) e.cpf = 'Informe seu CPF.';
+    else if (!cpfOk(f.cpf)) e.cpf = 'CPF inválido. Confira os números.';
     if (f.delivery === 'entrega') {
       if (digits(f.cep).length !== 8) e.cep = 'CEP inválido.';
       if (f.street.trim().length < 2) e.street = 'Informe a rua.';
@@ -232,7 +232,7 @@ export function CheckoutPage() {
               {acc.loggedIn
                 ? <label className="co-field"><span>E-mail da conta</span><input name="email" value={f.email} readOnly /></label>
                 : field('email', 'E-mail (opcional)', { attrs: { type: 'email', autoComplete: 'email', maxLength: 160 } })}
-              {field('cpf', meOn && f.delivery === 'entrega' ? 'CPF (exigido pela transportadora)' : 'CPF (opcional)', { mask: maskCpf, attrs: { inputMode: 'numeric' } })}
+              {field('cpf', 'CPF', { mask: maskCpf, attrs: { inputMode: 'numeric' } })}
             </div>
           </section>
 

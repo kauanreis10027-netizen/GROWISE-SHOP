@@ -70,6 +70,19 @@ export function mapStore(raw) {
   const visible = (t) => sections.some((s) => s.type === t && on(s));
   const categories = list(raw.categories).map((k) => ({ slug: k.slug, name: k.name, imageUrl: publicImageUrl(k.image_path) }));
 
+  // imagens promocionais em pares: o 1º par fica onde a loja colocou o bloco; os outros pares, entre as vitrines
+  const promoList = (() => {
+    const own = list(c.promoBanners);
+    const n = Math.max(DEFAULT_PROMOS.length, own.length - (own.length % 2));
+    return Array.from({ length: Math.min(n, 12) }, (_, i) => {
+      const b = own[i]; const def = DEFAULT_PROMOS[i] || DEFAULT_PROMOS[i % 2];
+      if (b && !on(b)) return null;
+      return mapBanner(b ? { ...b, preset: PROMO_PRESETS[b.preset] ? b.preset : def.preset, href: b.href || def.href } : def, i, 'promo');
+    });
+  })();
+  const promoPairs = Math.floor(promoList.length / 2);
+  const promoOn = visible('promo_banners');
+  let nextPair = 1;
   // blocos da página inicial na ordem escolhida pela loja
   const showcases = [];
   for (const [i, s] of sections.entries()) {
@@ -77,8 +90,12 @@ export function mapStore(raw) {
     if (s.type === 'products') {
       showcases.push({ id: `new-${i}`, source: 'new', title: str(s.title) || 'Novidades', layout: 'carousel', limit: 12 });
       showcases.push({ id: `sale-${i}`, source: 'sale', title: 'Ofertas', layout: 'carousel', limit: 12 });
-      for (const k of categories) showcases.push({ id: `cat-${k.slug}`, source: 'category', categorySlug: k.slug, title: k.name, layout: 'carousel', limit: 12 });
-    } else if (s.type === 'promo_banners') showcases.push({ id: `promo-${i}`, type: 'promoBanners' });
+      // os pares extras de imagens promocionais entram sozinhos entre as vitrines de categoria (a cada 2 vitrines)
+      categories.forEach((k, ci) => {
+        showcases.push({ id: `cat-${k.slug}`, source: 'category', categorySlug: k.slug, title: k.name, layout: 'carousel', limit: 12 });
+        if (promoOn && ci % 2 === 1 && nextPair < promoPairs) showcases.push({ id: `promo-pair-${nextPair}`, type: 'promoBanners', pair: nextPair++ });
+      });
+    } else if (s.type === 'promo_banners') showcases.push({ id: `promo-${i}`, type: 'promoBanners', pair: 0 });
     else if (s.type === 'benefits') showcases.push({ id: `trust-${i}`, type: 'trust' });
     else if (s.type === 'text_image') showcases.push({ id: `text-${i}`, type: 'textImage', title: str(s.title), text: str(s.text), imageUrl: publicImageUrl(s.imagePath) });
   }
@@ -102,20 +119,20 @@ export function mapStore(raw) {
     topbar: (() => { const m = (Array.isArray(c.topbar?.messages) ? c.topbar.messages : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 5); return { enabled: c.topbar?.enabled === true && m.length > 0, messages: m }; })(),
     banners: visible('hero') ? list(c.banners).filter(on).map((b, i) => mapBanner(b, i, 'banner')).filter((b) => b.imageUrl || b.videoUrl) : [],
     sideBanners: list(c.sideBanners).filter(on).map((b, i) => mapBanner(b, i, 'side')).filter((b) => b.imageUrl),
-    // 2 vagas fixas: sempre aparecem; sem imagem própria, usam a arte padrão daquela posição
-    promoBanners: DEFAULT_PROMOS.map((def, i) => {
-      const b = list(c.promoBanners)[i];
-      return mapBanner(b ? { ...b, preset: PROMO_PRESETS[b.preset] ? b.preset : def.preset, href: b.href || def.href } : def, i, 'promo');
-    }).filter((b) => b.imageUrl),
+    // em pares: o 1º par sempre aparece (sem imagem própria, usa a arte padrão); a loja pode adicionar mais pares
+    promoBanners: promoList.map((b) => (b && b.imageUrl ? b : null)),
+    // faixa de marcas: logos enviados pela loja (círculos); só aparece se a loja colocar ao menos um
+    brands: list(c.brands).filter(on).map((b, i) => ({ id: `brand-${i}`, name: str(b.name), href: str(b.href), imageUrl: publicImageUrl(b.imagePath) })).filter((b) => b.imageUrl).slice(0, 16),
     categories,
     showCategoryCircles: visible('categories'),
     showcases,
     featuredProductIds: [],
     trust: list(c.benefits).filter((b) => on(b) && str(b.title)).map((b) => ({ icon: str(b.icon) || 'check', title: str(b.title), text: str(b.text) })).slice(0, 8),
-    payments: {},
-    shipping: {},
+    // selos do rodapé conforme o que a loja tem ligado de verdade
+    payments: { methods: caps.card ? ['pix', 'visa', 'mastercard', 'elo', 'amex', 'hipercard'] : caps.pix ? ['pix'] : [] },
+    shipping: { carriers: caps.me_shipping ? ['Correios', 'Transportadoras'] : c.shipping?.table ? ['Entrega da loja'] : [] },
     shippingTable: c.shipping?.table && typeof c.shipping.table === 'object' ? c.shipping.table : null,
-    newsletter: { enabled: false },
+    newsletter: { enabled: caps.newsletter === true },
     texts: { shipping: str(c.shipping?.text), footer: str(c.seo?.description) },
     customPages: pages,
     faq: list(c.faq).filter((x) => str(x.q)).map((x) => ({ q: str(x.q), a: str(x.a) })),
@@ -209,6 +226,8 @@ export const supabaseSource = {
     if (!/^[A-Za-z0-9]{24}$/.test(token || '')) return null;
     try { const o = await call({ action: 'order', slug, token }); return o && { ...o, items: list(o.items).map((i) => ({ ...i, imageUrl: publicImageUrl(i.image_path) })) }; } catch (e) { if (e.code === 'order_not_found') return null; throw e; }
   },
+  // Newsletter do rodapé: o e-mail fica salvo na loja (lista no CONTROL)
+  async newsletter(slug, email) { return call({ action: 'newsletter', slug, email }); },
   // Cupons só existem a partir da Etapa 5 (checkout). Até lá, a caixa de cupom não aparece.
   async validateCoupon() {
     throw new IntegrationPendingError('cupom');

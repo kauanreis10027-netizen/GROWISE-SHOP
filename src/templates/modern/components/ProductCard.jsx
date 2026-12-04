@@ -98,13 +98,17 @@ export function ProductRail({ products, label }) {
     if (!el) return;
     setEdges({ start: el.scrollLeft <= 2, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2 });
   };
-  useEffect(() => { update(); }, [products.length]);
+  useEffect(() => {
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [products.length]);
   const go = (dir) => {
     const el = track.current;
     if (el) el.scrollBy({ left: dir * el.clientWidth, behavior: 'smooth' });
   };
   return (
-    <div className="rail" data-testid="product-rail">
+    <div className={`rail${edges.start && edges.end ? ' no-scroll' : ''}`} data-testid="product-rail">
       <button className="rail-arrow prev" onClick={() => go(-1)} disabled={edges.start} aria-label={`Anteriores: ${label}`}><Icon.Left /></button>
       <div className="rail-track" ref={track} onScroll={update}>
         {outLast(products).map((p) => <ProductCard key={p.id} product={p} />)}

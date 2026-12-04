@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from '../../../lib/router.jsx';
 import { useStore } from '../../../store/StoreContext.jsx';
 import { usePageMeta } from '../../../lib/seo.js';
@@ -48,6 +48,17 @@ function BannerVideo({ b, active, eager }) {
       preload={eager ? 'auto' : 'none'} disablePictureInPicture disableRemotePlayback controls={false} aria-label={b.alt || undefined} data-testid="hero-video"
       onContextMenu={(e) => e.preventDefault()} />
   );
+}
+
+// Blocos que aparecem com um leve movimento ao entrar na tela (sem nada se o cliente pediu menos movimento)
+function useReveal() {
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll('.reveal:not(.in)'));
+    if (!('IntersectionObserver' in window) || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { els.forEach((el) => el.classList.add('in')); return undefined; }
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  });
 }
 
 // ---------- Carrossel principal (automático + manual) + banner lateral ----------
@@ -140,15 +151,40 @@ function CategoryCircles({ items }) {
   );
 }
 
-function PromoBanners({ items }) {
-  if (!items.length) return null;
+function PromoBanners({ items, pair = 0 }) {
+  const store = useStore();
+  const list = (items || []).slice(pair * 2, pair * 2 + 2).filter(Boolean);
+  if (!list.length) return null;
   return (
-    <section className="section" data-testid="promo-banners">
-      <div className="wrap promo-banners">
-        {items.map((b, idx) => (
+    <section className="section reveal" data-testid="promo-banners">
+      <div className={`wrap promo-banners${list.length === 1 ? ' single' : ''}`}>
+        {list.map((b, idx) => (
           <StoreLink key={b.id || idx} href={b.href} className={`promo-banner${b.title || b.subtitle ? ' has-text tone-' + (b.tone || 'photo') : ''}`}><img src={b.imageUrl} alt={b.alt || ''} loading="lazy" />
-            {(b.title || b.subtitle) && <span className="promo-text">{b.title && <strong>{b.title}</strong>}{b.subtitle && <small>{b.subtitle}</small>}</span>}{b.example && <ExampleChip edit={b.example.edit}>Exemplo · {b.example.label}</ExampleChip>}</StoreLink>
+            {(b.title || b.subtitle) && (
+              <span className="promo-text">
+                <em className="promo-kicker">{store.store.name}</em>
+                {b.title && <strong>{b.title}</strong>}
+                {b.subtitle && <small>{b.subtitle}</small>}
+                <svg className="promo-arrow" viewBox="0 0 64 34" aria-hidden="true"><path d="M8 10c-6 6 2 14 8 8s-2-14-8-6c-6 9 4 20 18 16 9-2 18-8 26-15" /><path d="M44 8l9 5-8 7" /></svg>
+              </span>
+            )}
+            {b.example && <ExampleChip edit={b.example.edit}>Exemplo · {b.example.label}</ExampleChip>}</StoreLink>
         ))}
+      </div>
+    </section>
+  );
+}
+
+// Faixa de marcas: logos que a loja enviou, em círculos (como nas lojas de referência)
+function Brands({ items }) {
+  if (!items?.length) return null;
+  return (
+    <section className="section reveal" data-testid="brands">
+      <div className="wrap brands" aria-label="Marcas">
+        {items.map((b) => {
+          const inner = <span className="brand-img"><img src={b.imageUrl} alt={b.name || 'Marca'} loading="lazy" /></span>;
+          return b.href ? <StoreLink key={b.id} href={b.href} className="brand" title={b.name}>{inner}</StoreLink> : <span key={b.id} className="brand" title={b.name}>{inner}</span>;
+        })}
       </div>
     </section>
   );
@@ -157,7 +193,7 @@ function PromoBanners({ items }) {
 function Trust({ items }) {
   if (!items.length) return null;
   return (
-    <section className="section" data-testid="trust">
+    <section className="section reveal" data-testid="trust">
       <div className="wrap trust">
         {items[0]?.example && <ExampleChip edit="inicio" className="corner">Benefícios de exemplo · coloque os seus</ExampleChip>}
         {items.map((t, idx) => {
@@ -165,8 +201,10 @@ function Trust({ items }) {
           return (
             <div key={idx} className="trust-item">
               <span className="trust-icon"><Ico /></span>
-              <strong>{t.title}</strong>
-              {t.text && <span>{t.text}</span>}
+              <span className="trust-body">
+                <strong>{t.title}</strong>
+                {t.text && <span>{t.text}</span>}
+              </span>
             </div>
           );
         })}
@@ -210,7 +248,7 @@ function Showcase({ sc }) {
   const title = sc.title || category?.name || 'Destaques';
   const more = category ? store.path(`categoria/${category.slug}`) : sc.source === 'sale' ? store.path('produtos?ordem=promocoes') : store.path('produtos');
   return (
-    <section className="section" data-testid="showcase">
+    <section className="section reveal" data-testid="showcase">
       <div className="wrap">
         <div className="section-head">
           <h2 className="section-title">{title}</h2>
@@ -235,6 +273,9 @@ export function HomePage() {
   const blocks = s.showcases?.length ? s.showcases
     : [{ id: 'f', source: 'featured', title: 'Destaques' }, ...store.categories.map((c) => ({ id: c.slug, source: 'category', categorySlug: c.slug }))];
 
+  const firstTrust = blocks.findIndex((b) => b.type === 'trust');
+  useReveal();
+
   usePageMeta({ title: s.seo?.title || `${s.name} | Loja virtual`, description: s.seo?.description || s.texts?.footer || `Compre online na ${s.name}.`, image: s.banners?.[0]?.imageUrl, themeColor: s.theme?.headerBg });
 
   return (
@@ -243,11 +284,13 @@ export function HomePage() {
       {s.showCategoryCircles !== false && <CategoryCircles items={circles} />}
       {blocks.map((b, idx) => {
         const key = b.id || idx;
-        if (b.type === 'promoBanners') return <PromoBanners key={key} items={s.promoBanners || []} />;
-        if (b.type === 'trust') return <Trust key={key} items={s.trust || []} />;
+        if (b.type === 'promoBanners') return <PromoBanners key={key} items={s.promoBanners || []} pair={b.pair || 0} />;
+        // as marcas aparecem logo antes dos benefícios
+        if (b.type === 'trust') return <Fragment key={key}>{idx === firstTrust && <Brands items={s.brands} />}<Trust items={s.trust || []} /></Fragment>;
         if (b.type === 'textImage') return <TextImage key={key} b={b} />;
         return <Showcase key={key} sc={b} />;
       })}
+      {firstTrust < 0 && <Brands items={s.brands} />}
     </>
   );
 }

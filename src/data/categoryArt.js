@@ -67,21 +67,46 @@ export const svg = (k) => `<svg xmlns="http://www.w3.org/2000/svg" width="400" h
 // Só a peça (sem o fundo), para montar artes maiores
 const item = (k) => ART[k].replace(RECT, '');
 
-// Artes de fábrica das imagens promocionais (1280 × 620). O texto vai por cima, editável no painel.
+// Artes de fábrica das imagens promocionais (1280 × 620), no estilo "editorial preto e branco":
+// fundo claro ou escuro, peças em tons de cinza com sombra/brilho, faixas tortas e molduras finas nos cantos,
+// e uma setinha desenhada ao lado do texto. O texto (nome da loja + título) vai por cima, editável no painel.
 // As 2 imagens promocionais FIXAS da página inicial (mesmas do CONTROL). Vaga sem imagem própria usa esta arte.
 export const DEFAULT_PROMOS = [
   { preset: 'calcados', title: 'CALÇADOS', subtitle: 'Os modelos mais procurados da loja', href: 'categoria/tenis-calcados' },
   { preset: 'ofertas', title: 'OFERTAS', subtitle: 'Descontos especiais por tempo limitado', href: 'produtos' },
 ];
+// items: [peça, x, y, escala, giro]
 export const PROMO_PRESETS = {
-  calcados: { tone: 'light', bg: '#f1f0ec', items: [['sneaker', 800, 90, 1.2, -6]] },
-  ofertas: { tone: 'dark', bg: '#101010', items: [['hoodie', 640, 70, 1.25, -5], ['tee', 860, 120, 1.05, 7]] },
+  calcados: { tone: 'light', items: [['sneaker', 560, 10, 1.55, -14], ['sneaker', 760, 190, 1.35, 9]] },
+  ofertas: { tone: 'dark', items: [['hoodie', 600, 40, 1.4, -6], ['tee', 840, 110, 1.2, 8]] },
+  jaquetas: { tone: 'dark', items: [['hoodie', 580, 30, 1.38, -7], ['hoodie', 820, 70, 1.3, 7]] },
+  bones: { tone: 'light', items: [['cap', 620, 0, 1.35, -8], ['cap', 820, 190, 1.2, 10]] },
+  acessorios: { tone: 'dark', items: [['bag', 660, 30, 1.5, -4]] },
+  camisetas: { tone: 'light', items: [['tee', 600, 40, 1.35, -6], ['tee', 830, 90, 1.25, 7]] },
+  calcas: { tone: 'light', items: [['pants', 660, -40, 1.05, -6], ['pants', 860, -20, 1.0, 5]] },
 };
 export function presetArt(key) {
   const p = PROMO_PRESETS[key];
   if (!p) return null;
-  const fg = p.tone === 'dark' ? '#ffffff' : '#0d0d0d';
+  const dark = p.tone === 'dark';
+  const fg = dark ? '#ffffff' : '#0d0d0d';
+  const bg = dark
+    ? '<radialGradient id="pb" cx="68%" cy="45%" r="75%"><stop offset="0" stop-color="#262626"/><stop offset="1" stop-color="#050505"/></radialGradient>'
+    : '<radialGradient id="pb" cx="68%" cy="45%" r="75%"><stop offset="0" stop-color="#fafaf9"/><stop offset="1" stop-color="#d6d6d3"/></radialGradient>';
+  // peças em preto e branco, com sombra (fundo claro) ou brilho (fundo escuro)
+  const fx = `<filter id="pf" x="-20%" y="-20%" width="140%" height="140%"><feColorMatrix type="saturate" values="0"/>
+<feComponentTransfer><feFuncR type="linear" slope="${dark ? 1.5 : 1.15}" intercept="${dark ? '.1' : '-.04'}"/><feFuncG type="linear" slope="${dark ? 1.5 : 1.15}" intercept="${dark ? '.1' : '-.04'}"/><feFuncB type="linear" slope="${dark ? 1.5 : 1.15}" intercept="${dark ? '.1' : '-.04'}"/></feComponentTransfer>
+<feDropShadow dx="0" dy="${dark ? 0 : 14}" stdDeviation="${dark ? 16 : 12}" flood-color="${dark ? '#ffffff' : '#000000'}" flood-opacity="${dark ? '.28' : '.35'}"/></filter>`;
   const g = p.items.map(([k, x, y, sc, r]) => `<g transform="translate(${x} ${y}) scale(${sc}) rotate(${r} 200 200)">${item(k)}</g>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 620" preserveAspectRatio="xMidYMid slice">${DEFS}<rect width="1280" height="620" fill="${p.bg}"/>
-<path d="M800 34 H1246 V180" fill="none" stroke="${fg}" stroke-opacity=".45" stroke-width="3"/><path d="M34 430 V586 H380" fill="none" stroke="${fg}" stroke-opacity=".3" stroke-width="3"/>${g}</svg>`;
+  const bar = dark ? '#ffffff' : '#000000';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 620" preserveAspectRatio="xMidYMid slice"><defs>${bg}${fx}</defs>${DEFS}
+<rect width="1280" height="620" fill="url(#pb)"/>
+<rect x="430" y="-26" width="420" height="58" fill="${bar}" transform="rotate(-2 640 0)"/>
+<rect x="80" y="584" width="330" height="70" fill="${bar}" transform="rotate(2 245 620)"/>
+<rect x="930" y="570" width="300" height="80" fill="${bar}" opacity=".9" transform="rotate(-3 1080 610)"/>
+<path d="M-10 92 L560 70 L566 132" fill="none" stroke="${fg}" stroke-opacity=".75" stroke-width="3"/>
+<path d="M1290 150 L1010 140 L1004 40" fill="none" stroke="${fg}" stroke-opacity=".6" stroke-width="3"/>
+<path d="M700 640 L708 470 L1290 456" fill="none" stroke="${fg}" stroke-opacity=".55" stroke-width="3"/>
+<g filter="url(#pf)">${g}</g>
+</svg>`;
 }

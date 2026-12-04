@@ -12,22 +12,45 @@ export { safeUrl };
 // Selos de pagamento/envio em texto (sem logotipos de marcas de terceiros).
 const PAY_LABELS = { pix: 'Pix', visa: 'Visa', mastercard: 'Master', elo: 'Elo', amex: 'Amex', hipercard: 'Hiper', diners: 'Diners', boleto: 'Boleto' };
 
+const SOCIALS = [['instagram', 'Instagram', Icon.Instagram], ['facebook', 'Facebook', Icon.Facebook], ['tiktok', 'TikTok', Icon.TikTok], ['youtube', 'YouTube', Icon.YouTube]];
+
+// "Faça parte da loja": o e-mail fica salvo na loja e aparece no CONTROL (nada de campo que não faz nada)
 export function Newsletter() {
   const store = useStore();
-  const n = store.store.newsletter;
-  const [sent, setSent] = useState(false);
+  const s = store.store;
+  const n = s.newsletter;
+  const [email, setEmail] = useState('');
+  const [state, setState] = useState({ busy: false, ok: false, error: '' });
   if (!n?.enabled) return null;
+  const socials = SOCIALS.filter(([k]) => safeUrl(s.social?.[k]));
+  const send = async (e) => {
+    e.preventDefault();
+    if (state.busy) return;
+    if (!store.source?.newsletter || s.preview || s.demo) { setState({ busy: false, ok: true, error: '' }); return; }
+    setState({ busy: true, ok: false, error: '' });
+    try { await store.source.newsletter(s.slug, email.trim()); setState({ busy: false, ok: true, error: '' }); setEmail(''); }
+    catch (err) { setState({ busy: false, ok: false, error: err?.message || 'Não foi possível cadastrar agora.' }); }
+  };
   return (
     <section className="newsletter" data-testid="newsletter">
       <div className="wrap">
-        <h2>{n.title || `Faça parte da ${store.store.name}!`}</h2>
-        {n.subtitle && <p>{n.subtitle}</p>}
-        <form onSubmit={(e) => { e.preventDefault(); setSent(true); }}>
-          <label htmlFor="nl-email" className="sr-only">Seu e-mail</label>
-          <input id="nl-email" type="email" required className="field" placeholder="Seu e-mail" />
-          <button className="btn" type="submit">Enviar</button>
-        </form>
-        {sent && <div className="note" role="status">Cadastro de e-mails será ativado com a integração da loja. Nenhum dado foi enviado.</div>}
+        <h2>{n.title || <>Faça parte da<br />{s.name}!</>}</h2>
+        <p>{n.subtitle || 'Quer receber nossas ofertas? Cadastre-se e comece a recebê-las!'}</p>
+        {state.ok ? (
+          <div className="nl-ok" role="status">✓ Pronto! Você vai receber as novidades da {s.name}{s.preview || s.demo ? ' (na prévia nada é enviado)' : ''}.</div>
+        ) : (
+          <form onSubmit={send}>
+            <label htmlFor="nl-email" className="sr-only">Seu e-mail</label>
+            <input id="nl-email" type="email" required maxLength={160} className="field" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <button className="btn" type="submit" disabled={state.busy}>{state.busy ? 'Enviando…' : 'Enviar'}</button>
+          </form>
+        )}
+        {state.error && <div className="note" role="alert">{state.error}</div>}
+        {socials.length > 0 && (
+          <div className="nl-social" aria-label="Redes sociais">
+            {socials.map(([k, label, Ico]) => <a key={k} href={safeUrl(s.social[k])} target="_blank" rel="noopener noreferrer" aria-label={label}><Ico /></a>)}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -50,8 +73,8 @@ export function Footer() {
   const c = s.contact || {};
   const wa = whatsappLink(c.whatsapp, `Olá! Vim pela loja virtual da ${s.name}.`);
   const waLabel = c.phone || (c.whatsapp ? String(c.whatsapp).replace(/^55/, '').replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3') : '');
-  const socials = [['instagram', 'Instagram', Icon.Instagram], ['facebook', 'Facebook', Icon.Facebook], ['tiktok', 'TikTok', Icon.TikTok], ['youtube', 'YouTube', Icon.YouTube]]
-    .filter(([k]) => safeUrl(s.social?.[k]));
+  // com a newsletter ligada, as redes sociais ficam no bloco dela (centralizadas); sem ela, ficam aqui
+  const socials = s.newsletter?.enabled ? [] : SOCIALS.filter(([k]) => safeUrl(s.social?.[k]));
   const methods = (s.payments?.methods || []).filter((m) => PAY_LABELS[m]);
   const carriers = s.shipping?.carriers || [];
   const year = new Date().getFullYear();
@@ -124,11 +147,15 @@ export function Footer() {
                 : <li><Icon.Card /><span>Pagamento por Pix ou cartão no Mercado Pago</span></li>}
               {(Number(s.shippingTable?.freeAbove) || s.shipping?.freeShippingAbove) > 0 && <li><Icon.Truck /><span>Frete grátis acima de {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(s.shippingTable?.freeAbove) || s.shipping.freeShippingAbove)}</span></li>}
             </ul>
-            {methods.length > 0 && <><h4 className="ft-h4">Meios de pagamento</h4><div className="chips ft-chips">{methods.map((m) => <span key={m} className="chip-pay">{PAY_LABELS[m]}</span>)}</div></>}
-            {carriers.length > 0 && <><h4 className="ft-h4">Meios de envio</h4><div className="chips ft-chips">{carriers.map((m) => <span key={m} className="chip-pay">{m}</span>)}</div></>}
           </FooterCol>
         </div>
 
+        {(methods.length > 0 || carriers.length > 0) && (
+          <div className="wrap ft-pay">
+            {methods.length > 0 && <div><span className="ft-pay-t">Meios de pagamento</span><div className="ft-pay-row">{methods.map((m) => <span key={m} className={`pay-badge pay-${m}`}>{PAY_LABELS[m]}</span>)}</div></div>}
+            {carriers.length > 0 && <div><span className="ft-pay-t">Meios de envio</span><div className="ft-pay-row">{carriers.map((m) => <span key={m} className="pay-badge">{m}</span>)}</div></div>}
+          </div>
+        )}
         <div className="footer-bottom ft-bottom">
           <div className="wrap">
             <span>© {year} {s.company?.legalName || s.name}. Todos os direitos reservados.{s.company?.document ? ` · CNPJ/CPF ${s.company.document}` : ''}{c.address ? ` · ${c.address}` : ''}</span>

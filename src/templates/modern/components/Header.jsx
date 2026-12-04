@@ -134,7 +134,9 @@ export function Header() {
     ...(s.customPages || []).slice(0, 3).map((p) => ({ to: store.path('p/' + p.slug), label: p.title })),
   ];
   const custom = (s.menu || []).map((m) => ({ href: /^https:\/\//.test(m.href) ? m.href : null, label: m.label, to: /^https:\/\//.test(m.href) ? null : (m.href === 'inicio' ? store.base : store.path(m.href.replace(/^\/+/, ''))) }));
-  const links = custom.length ? custom : auto.filter((l, i, a) => a.findIndex((x) => x.to === l.to) === i);
+  // Trocas e devoluções e Política de privacidade sempre no menu (páginas obrigatórias), mesmo com menu próprio
+  const withPages = custom.length ? [...custom, ...pages.map((p) => ({ to: store.path(p.slug), label: p.title })).filter((p) => !custom.some((c) => c.to === p.to))] : auto;
+  const links = withPages.filter((l, i, a) => a.findIndex((x) => (x.to || x.href) === (l.to || l.href)) === i).slice(0, 9);
   const NavItem = ({ l, className }) => (l.href ? <StoreLink href={l.href} className={className}>{l.label}</StoreLink> : <Link to={l.to} className={className}>{l.label}</Link>);
 
   return (

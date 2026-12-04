@@ -75,5 +75,8 @@ export function themeVars(theme = {}) {
     '--c-nav-bg': t.navBg,
     '--c-nav-text': t.navText,
     '--c-header-field': luminance(t.headerBg) > 0.45 ? '#f3f3f3' : '#ffffff',
+    // contador do carrinho: cor de destaque; se ela some no fundo do cabeçalho (ex.: preto no preto), usa a cor do texto do topo
+    '--c-badge': Math.abs(luminance(t.accent) - luminance(t.headerBg)) < 0.2 ? t.headerText : t.accent,
+    '--c-on-badge': Math.abs(luminance(t.accent) - luminance(t.headerBg)) < 0.2 ? t.headerBg : readableOn(t.accent),
   };
 }

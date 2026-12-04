@@ -803,3 +803,91 @@ button, input, select { font: inherit; color: inherit; }
   .slide.no-mobile .slide-fit, .banners-grid.single .slide.no-mobile .slide-fit { aspect-ratio: 16 / 9; }
 }
 .slider-arrow, .slider-dots { display: none !important; }
+
+/* =====================================================================
+   Repaginada da página inicial (04/12/2026) — acabamento estilo Ardrop
+   ===================================================================== */
+/* blocos sobem de leve ao entrar na tela */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
+  .reveal { transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
+}
+
+/* contador do carrinho sempre visível (cor de destaque, ou a do texto do topo se sumir no fundo) */
+.cart-badge { background: var(--c-badge, var(--c-accent)); color: var(--c-on-badge, var(--c-on-accent)); border-radius: 999px; box-shadow: 0 0 0 2px var(--c-header-bg); }
+
+/* vitrines: setas só quando há mais produtos para o lado */
+.rail.no-scroll .rail-arrow { display: none; }
+
+/* cards de produto: foto aproxima e card sobe ao passar o mouse */
+.card { transition: box-shadow .25s, transform .25s; }
+.card-media img { transition: transform .5s cubic-bezier(.2,.7,.2,1), opacity .3s; }
+@media (hover: hover) {
+  .card:hover { transform: translateY(-4px); box-shadow: 0 10px 26px rgba(0,0,0,.16); }
+  .card:hover .card-media img:first-child { transform: scale(1.05); }
+}
+
+/* categorias: círculos com anel preto, como na referência */
+.cat-img { width: 84px; height: 84px; background: #000; border: 3px solid #000; box-shadow: none; transition: transform .25s, box-shadow .25s; }
+.cat:hover .cat-img { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(0,0,0,.25); }
+.cat-name { font-weight: 600; letter-spacing: .02em; }
+@media (max-width: 767px) { .cat-img { width: 72px; height: 72px; } }
+
+/* banners promocionais: arte P&B; texto centralizado à esquerda com o nome da loja em cima */
+.promo-banners.single { grid-template-columns: 1fr; }
+.promo-banner { transition: transform .3s, box-shadow .3s; }
+.promo-banner img { transition: transform .8s cubic-bezier(.2,.7,.2,1); }
+@media (hover: hover) {
+  .promo-banner:hover { box-shadow: 0 12px 30px rgba(0,0,0,.22); }
+  .promo-banner:hover img { transform: scale(1.04); }
+}
+.promo-text { left: 5%; max-width: 44%; align-items: center; text-align: center; gap: 4px; }
+.promo-kicker { font: 700 clamp(9px, .95vw, 13px)/1.2 var(--font-head); font-style: normal; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
+.promo-text strong { font: 400 clamp(24px, 3.4vw, 48px)/1 'Anton', Impact, 'Arial Narrow', sans-serif; letter-spacing: .01em; }
+.promo-text small { font-size: clamp(11px, 1.05vw, 14px); opacity: .85; max-width: 26ch; }
+.promo-banner.tone-photo .promo-kicker { text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+@media (max-width: 767px) { .promo-text { max-width: 50%; } .promo-text strong { font-size: clamp(22px, 7vw, 34px); } }
+
+/* faixa de marcas: círculos pretos com o logo de cada marca */
+.brands { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.brand { display: block; }
+.brand-img { width: 82px; height: 82px; border-radius: 50%; background: #000; display: grid; place-items: center; overflow: hidden; padding: 14px; transition: transform .25s, box-shadow .25s; }
+.brand-img img { width: 100%; height: 100%; object-fit: contain; }
+.brand:hover .brand-img { transform: translateY(-3px) scale(1.04); box-shadow: 0 8px 18px rgba(0,0,0,.25); }
+@media (max-width: 767px) { .brands { gap: 10px; } .brand-img { width: 64px; height: 64px; padding: 11px; } }
+
+/* benefícios: ícone no círculo cinza à esquerda, título forte em caixa alta */
+.trust-item { flex-direction: row; align-items: flex-start; text-align: left; gap: 14px; padding: 20px 18px; transition: transform .25s, box-shadow .25s; }
+.trust-item:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,.12); }
+.trust-icon { flex: none; width: 52px; height: 52px; background: color-mix(in srgb, var(--c-text) 9%, var(--c-bg)); }
+.trust-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.trust-item strong { font-family: var(--font-head); font-size: 14px; font-weight: 800; }
+.trust-item .trust-body > span { font-size: 12.5px; color: var(--c-muted); }
+@media (max-width: 560px) { .trust { grid-template-columns: 1fr; } }
+
+/* "Faça parte da loja": bloco grande do rodapé */
+.newsletter { padding: 78px 0 64px; margin-top: 56px; }
+.newsletter h2 { font-size: clamp(28px, 3.4vw, 38px); font-weight: 800; line-height: 1.12; margin-bottom: 14px; }
+.newsletter p { max-width: 380px; margin: 0 auto 22px; font-size: 14px; }
+.newsletter form { max-width: 420px; }
+.newsletter .field { background: color-mix(in srgb, var(--c-footer-text) 28%, var(--c-footer-bg)); border-radius: 0; height: 44px; }
+.newsletter .btn { border-radius: 0; height: 44px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 0 18px; }
+.newsletter .nl-ok { display: inline-block; padding: 12px 18px; border: 1px solid color-mix(in srgb, var(--c-footer-text) 35%, transparent); font-weight: 600; }
+.nl-social { display: flex; justify-content: center; gap: 12px; margin-top: 56px; }
+.nl-social a { width: 40px; height: 40px; border-radius: 50%; background: var(--c-footer-text); color: var(--c-footer-bg); display: grid; place-items: center; transition: transform .2s; }
+.nl-social a:hover { transform: translateY(-3px) scale(1.06); }
+.nl-social svg { width: 19px; height: 19px; }
+
+/* faixa de baixo: meios de pagamento e de envio */
+.ft-pay { display: flex; flex-wrap: wrap; gap: 18px 48px; padding-top: 22px; padding-bottom: 22px; border-top: 1px solid var(--ft-line, rgba(255,255,255,.12)); }
+.ft-pay-t { display: block; font-size: 12px; margin-bottom: 8px; color: var(--c-footer-text); }
+.ft-pay-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pay-badge { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 3px; background: #fff; color: #111; font: 800 10.5px/1 var(--font-head); letter-spacing: .02em; text-transform: uppercase; }
+.pay-badge.pay-pix { color: #0f8f7e; }
+@media (max-width: 767px) { .ft-pay { justify-content: center; text-align: center; } .ft-pay-row { justify-content: center; } }
+.trust-item .trust-body { color: var(--c-text); }
+.newsletter { margin-bottom: 0; }
+.newsletter + .footer, .newsletter + .ft { margin-top: 0 !important; }
+.promo-text strong { font-size: clamp(22px, 2.9vw, 42px); max-width: 12ch; }
+.promo-arrow { width: clamp(30px, 3.6vw, 52px); height: auto; margin-top: 6px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; align-self: flex-end; margin-right: 12%; }
+@media (max-width: 767px) { .promo-text strong { font-size: clamp(20px, 6.4vw, 30px); } }

@@ -147,7 +147,7 @@ export function CatalogPage({ categorySlug }) {
         <Crumbs items={crumbs} />
         <div className="catalog-head">
           <h1 className="page-title">{title}</h1>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <div className="catalog-tools">
             <button className="btn outline sm filters-mobile-btn" onClick={() => setFiltersOpen(true)}><Icon.Filter /> Filtrar</button>
             <label className="sort">
               <Icon.Sort /><span className="sr-only">Ordenar por</span>

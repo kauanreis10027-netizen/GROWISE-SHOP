@@ -907,3 +907,45 @@ button, input, select { font: inherit; color: inherit; }
 .ft-small, .ft-nl-ok, .ft-nl-err { margin: 10px 0 0; font-size: 12px; opacity: .75; }
 .ft-nl-ok { opacity: 1; font-weight: 600; }
 @media (max-width: 767px) { .ft2 .ft2-cols { grid-template-columns: 1fr; gap: 0; padding-top: 18px; } }
+
+/* =====================================================================
+   Celular (04/12/2026): a página nunca "anda" para os lados
+   ===================================================================== */
+/* trava a rolagem lateral da página inteira (o que for mais largo que a tela é cortado, sem faixa branca) */
+html, body { max-width: 100%; overflow-x: clip; }
+@supports not (overflow: clip) { body { overflow-x: hidden; } }
+img, video, svg { max-width: 100%; }
+/* banner: o arrasto para o lado troca o banner, sem mover a página */
+.slider { touch-action: pan-y; overscroll-behavior-x: contain; }
+.rail-track, .cats-list { overscroll-behavior-x: contain; }
+
+/* catálogo: título em cima, "Filtrar" e "Ordenar" embaixo, sem passar da tela */
+.catalog-head { flex-wrap: wrap; min-width: 0; }
+.catalog-head .page-title { min-width: 0; overflow-wrap: anywhere; }
+.catalog-tools { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.sort { min-width: 0; }
+.sort select { max-width: 100%; min-width: 0; }
+@media (max-width: 767px) {
+  .catalog-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  .catalog-tools { justify-content: space-between; }
+  .sort select { max-width: 52vw; text-overflow: ellipsis; }
+}
+
+/* telas bem pequenas (iPhone SE e Androids de 360px) */
+@media (max-width: 400px) {
+  .wrap { padding-left: 12px; padding-right: 12px; }
+  .rail-track { grid-auto-columns: 46%; gap: 10px; }
+  .trust-item { padding: 16px 14px; }
+  .newsletter form { flex-direction: column; }
+  .newsletter .btn { width: 100%; }
+  .promo-text { left: 4%; max-width: 54%; }
+  .brand-img { width: 58px; height: 58px; padding: 10px; }
+}
+/* banner no celular sem imagem própria de celular: mostra a imagem inteira na proporção dela (sem faixas pretas) */
+@media (max-width: 767px) {
+  .slide.no-mobile .slide-fit, .banners-grid.single .slide.no-mobile .slide-fit { aspect-ratio: auto; }
+  .slide.no-mobile .slide-fit-bg { display: none; }
+  .slide.no-mobile .slide-fit-main { position: static; }
+  .slide.no-mobile .slide-fit-main img { height: auto; display: block; }
+  .slider-track { align-items: flex-start; }
+}

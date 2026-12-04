@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from '../../../lib/router.jsx';
 import { useStore } from '../../../store/StoreContext.jsx';
 import { useCart } from '../../../cart/CartContext.jsx';
 import { usePageMeta } from '../../../lib/seo.js';
@@ -111,6 +112,7 @@ function ProductView({ product }) {
         <Gallery product={product} images={images} />
         <div className="pdp-info">
           <Crumbs items={crumbs} />
+          {product.brand && product.brand !== 'Outros' && <Link to={store.path(`produtos?marca=${encodeURIComponent(product.brand)}`)} className="pdp-brand" data-testid="pdp-brand">{product.brand}</Link>}
           <h1>{product.name}</h1>
           {off > 0 && <div className="pdp-off">-{off}% OFF</div>}
           <div className="pdp-prices">

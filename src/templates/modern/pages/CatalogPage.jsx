@@ -58,7 +58,9 @@ export function CatalogPage({ categorySlug }) {
     const avail = (p, pred) => p.variants.some((v) => v.stock !== 'out' && pred(v));
     let list = base.filter((p) => {
       if (term && !slugify(`${p.name} ${p.category?.name || ''} ${p.description}`).replace(/-/g, ' ').includes(term)) return false;
-      if (brandTerm && !` ${slugify(`${p.name} ${p.description || ''}`).replace(/-/g, ' ')} `.includes(` ${brandTerm}`)) return false;
+      // marca cadastrada no estoque; produto sem marca cadastrada: procura a marca no nome
+      if (brandTerm && (p.brand ? slugify(p.brand).replace(/-/g, ' ') !== brandTerm
+        : !` ${slugify(`${p.name} ${p.description || ''}`).replace(/-/g, ' ')} `.includes(` ${brandTerm}`))) return false;
       if (sizes.length && !avail(p, (v) => sizes.includes(v.size) && (!colors.length || colors.includes(slugify(v.color))))) return false;
       if (colors.length && !avail(p, (v) => colors.includes(slugify(v.color)))) return false;
       if (min && p.price < min) return false;

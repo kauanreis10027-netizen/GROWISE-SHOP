@@ -155,6 +155,7 @@ export function mapProduct(raw) {
   return finalizeProduct({
     id: raw.id,
     name: raw.name,
+    brand: typeof raw.brand === 'string' && raw.brand.trim() ? raw.brand.trim() : null,
     description: raw.description,
     category: raw.category && raw.category.slug ? { slug: raw.category.slug, name: raw.category.name } : null,
     price: Number(raw.price),

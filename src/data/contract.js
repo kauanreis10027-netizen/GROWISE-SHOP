@@ -150,6 +150,7 @@ export function finalizeProduct(p) {
   return {
     id: String(p.id),
     name: p.name,
+    brand: p.brand || null,
     slug: p.slug || slugify(p.name),
     description: p.description || '',
     category: p.category || null,

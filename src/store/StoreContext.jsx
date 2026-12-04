@@ -3,6 +3,26 @@ import { sourceFor, IntegrationPendingError } from '../data/index.js';
 
 const StoreContext = createContext(null);
 
+// A loja trocou de endereço: o link antigo continua funcionando e leva o cliente para o novo,
+// levando junto carrinho, login e pedidos salvos neste navegador.
+function movedTo(oldSlug, newSlug) {
+  if (!newSlug || !oldSlug || newSlug === oldSlug || oldSlug === '__preview') return false;
+  try {
+    for (const k of ['cart', 'conta', 'buyer', 'orders']) {
+      const from = `growise-shop:${k}:${oldSlug}`; const to = `growise-shop:${k}:${newSlug}`;
+      const v = window.localStorage.getItem(from);
+      if (v != null && window.localStorage.getItem(to) == null) window.localStorage.setItem(to, v);
+    }
+  } catch { /* sem localStorage */ }
+  const { pathname, search, hash } = window.location;
+  const parts = pathname.split('/');
+  const i = parts.findIndex((p) => p.toLowerCase() === oldSlug.toLowerCase());
+  if (i < 0) return false;
+  parts[i] = newSlug;
+  window.location.replace(parts.join('/') + search + hash);
+  return true;
+}
+
 export function StoreProvider({ slug, children }) {
   const [state, setState] = useState({ status: 'loading' });
 
@@ -13,6 +33,7 @@ export function StoreProvider({ slug, children }) {
       .then((data) => {
         if (!alive) return;
         if (!data) setState({ status: 'notfound' });
+        else if (movedTo(slug, data.store?.slug)) setState({ status: 'loading' });
         else setState({ status: 'ready', ...data });
       })
       .catch((err) => {

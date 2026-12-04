@@ -131,7 +131,11 @@ export function mapStore(raw) {
     featuredProductIds: [],
     trust: list(c.benefits).filter((b) => on(b) && str(b.title)).map((b) => ({ icon: str(b.icon) || 'check', title: str(b.title), text: str(b.text) })).slice(0, 8),
     // selos do rodapé conforme o que a loja tem ligado de verdade
-    payments: { methods: caps.card ? ['pix', 'visa', 'mastercard', 'elo', 'amex', 'hipercard'] : caps.pix ? ['pix'] : [] },
+    payments: {
+      methods: caps.card ? ['pix', 'visa', 'mastercard', 'elo', 'amex', 'hipercard'] : caps.pix ? ['pix'] : [],
+      // desconto no Pix: só aparece quando a loja tem Pix e o desconto está liberado (o servidor cobra esse valor no Pix)
+      pixDiscountPercent: caps.pix && caps.pix_discount ? Math.min(30, Math.max(0, Number(c.payments?.pixDiscountPercent) || 0)) : 0,
+    },
     shipping: { carriers: caps.me_shipping ? ['Correios', 'Transportadoras'] : c.shipping?.table ? ['Entrega da loja'] : [] },
     shippingTable: c.shipping?.table && typeof c.shipping.table === 'object' ? c.shipping.table : null,
     newsletter: { enabled: caps.newsletter === true },

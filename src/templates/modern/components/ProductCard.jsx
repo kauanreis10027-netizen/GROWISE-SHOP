@@ -57,9 +57,9 @@ export function ProductCard({ product }) {
         <div className="card-off">{off > 0 ? `-${off}% OFF` : ''}</div>
         <div className="card-prices">
           <span className="price-now" data-testid="card-price">{formatPrice(product.price)}</span>
-          {product.compareAtPrice && <s className="price-was">{formatPrice(product.compareAtPrice)}</s>}
+          {off > 0 && <s className="price-was">{formatPrice(product.compareAtPrice)}</s>}
         </div>
-        {pix != null && <div className="price-pix" data-testid="card-pix">{formatPrice(pix)} <span>com Pix</span></div>}
+        {pix != null && <div className="price-pix" data-testid="card-pix">{formatPrice(pix)} <span>com PIX</span></div>}
         {inst && <div className="card-inst">{inst.count} x de {formatPrice(inst.value)}</div>}
         <div className="card-actions">
           {out ? <button className="btn" disabled>Esgotado</button>

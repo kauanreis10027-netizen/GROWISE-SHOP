@@ -949,3 +949,15 @@ img, video, svg { max-width: 100%; }
   .slide.no-mobile .slide-fit-main img { height: auto; display: block; }
   .slider-track { align-items: flex-start; }
 }
+
+/* Preços no estilo das lojas de referência: % OFF em cima, preço grande, preço antigo riscado embaixo, preço no PIX em negrito */
+.card-off { font-family: var(--font-head); font-size: 11px; font-weight: 800; letter-spacing: .01em; margin: 6px 0 2px; min-height: 15px; }
+.card-prices { flex-direction: column; align-items: flex-start; gap: 0; }
+.card .price-now { font-size: 19px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+.card .price-was { font-size: 12.5px; font-weight: 500; color: var(--c-muted); }
+.card .price-pix { font-size: 13px; font-weight: 800; margin-top: 4px; }
+.card .price-pix span { font-weight: 800; }
+@media (max-width: 400px) { .card .price-now { font-size: 17px; } .card .price-pix { font-size: 12px; } }
+.pdp-off { font-family: var(--font-head); font-weight: 800; font-size: 13px; }
+.label { font-size: 10.5px; font-weight: 800; letter-spacing: .02em; }
+.order-pix-off { margin: 2px 0 10px; padding: 8px 12px; border-radius: 4px; background: #e8f6ec; color: #0f5130; font-size: 13px; }

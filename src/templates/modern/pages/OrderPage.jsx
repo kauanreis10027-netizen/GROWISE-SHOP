@@ -141,8 +141,11 @@ export function OrderPage({ token }) {
           {o.can_pay && (
             <div className="order-pay" data-testid="order-pay">
               <strong className="order-pay-t">Pagar {formatPrice(Number(o.total))}</strong>
+              {o.pix_total != null && Number(o.pix_total) < Number(o.total) && (
+                <div className="order-pix-off" data-testid="order-pix-off">No Pix sai por <b>{formatPrice(Number(o.pix_total))}</b> · você economiza {formatPrice(Number(o.total) - Number(o.pix_total))}</div>
+              )}
               {!pix ? (
-                <button type="button" className="btn block co-submit" onClick={genPix} disabled={paying} data-testid="pay-pix">{paying ? 'Gerando Pix…' : 'Pagar com Pix'}</button>
+                <button type="button" className="btn block co-submit" onClick={genPix} disabled={paying} data-testid="pay-pix">{paying ? 'Gerando Pix…' : o.pix_total != null && Number(o.pix_total) < Number(o.total) ? `Pagar com Pix · ${formatPrice(Number(o.pix_total))}` : 'Pagar com Pix'}</button>
               ) : (
                 <div className="pix" data-testid="pix-box">
                   {pix.qr_code_base64 && <img className="pix-qr" src={`data:image/png;base64,${pix.qr_code_base64}`} alt="QR Code do Pix" />}

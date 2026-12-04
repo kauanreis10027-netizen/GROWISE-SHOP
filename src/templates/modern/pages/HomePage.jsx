@@ -53,28 +53,35 @@ function BannerVideo({ b, active, eager }) {
 // ---------- Carrossel principal (automático + manual) + banner lateral ----------
 function BannerSlider({ banners }) {
   const [i, setI] = useState(0);
-  const [paused, setPaused] = useState(false);
   const n = banners.length;
   const touch = useRef(null);
   useEffect(() => {
-    if (n < 2 || paused) return undefined;
-    // troca automática a cada 10 s; as setas e as bolinhas continuam funcionando
-    const t = setTimeout(() => setI((x) => (x + 1) % n), 10000); // 10 s por banner (imagem ou vídeo)
+    if (n < 2) return undefined;
+    // troca sozinha a cada 10 s, sem setas nem bolinhas (no celular ainda dá para arrastar com o dedo)
+    const t = setTimeout(() => setI((x) => (x + 1) % n), 10000);
     return () => clearTimeout(t);
-  }, [n, paused, i, banners]);
+  }, [n, i, banners]);
   const go = (d) => setI((x) => (x + d + n) % n);
   return (
-    <div className="slider" data-testid="hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+    <div className="slider" data-testid="hero"
       onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
       onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? 0); if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
       <div className="slider-track" style={{ transform: `translateX(-${i * 100}%)` }}>
         {banners.map((b, idx) => (
           <StoreLink key={b.id || idx} href={b.href} className={`slide${(b.videoUrl ? b.mobileVideoUrl : b.mobileImageUrl) ? '' : ' no-mobile'}`} aria-hidden={idx !== i} tabIndex={idx === i ? 0 : -1} data-testid="hero-slide">
             {b.videoUrl ? <BannerVideo b={b} active={idx === i} eager={idx === 0} /> : (
-              <picture>
-                {b.mobileImageUrl && <source media="(max-width: 767px)" srcSet={b.mobileImageUrl} />}
-                <img src={b.imageUrl} alt={b.alt || ''} loading={idx === 0 ? 'eager' : 'lazy'} />
-              </picture>
+              // qualquer resolução: a imagem aparece inteira (sem cortar) e o espaço que sobrar
+              // é preenchido com a própria imagem desfocada por trás
+              <span className="slide-fit">
+                <picture className="slide-fit-bg" aria-hidden="true">
+                  {b.mobileImageUrl && <source media="(max-width: 767px)" srcSet={b.mobileImageUrl} />}
+                  <img src={b.imageUrl} alt="" loading={idx === 0 ? 'eager' : 'lazy'} />
+                </picture>
+                <picture className="slide-fit-main">
+                  {b.mobileImageUrl && <source media="(max-width: 767px)" srcSet={b.mobileImageUrl} />}
+                  <img src={b.imageUrl} alt={b.alt || ''} loading={idx === 0 ? 'eager' : 'lazy'} />
+                </picture>
+              </span>
             )}
             {b.example && <ExampleChip edit={b.example.edit}>Exemplo · {b.example.label}</ExampleChip>}
             {(b.title || b.subtitle || b.buttonText) && (
@@ -87,15 +94,6 @@ function BannerSlider({ banners }) {
           </StoreLink>
         ))}
       </div>
-      {n > 1 && (
-        <>
-          <button className="slider-arrow prev" onClick={() => go(-1)} aria-label="Banner anterior"><Icon.Left /></button>
-          <button className="slider-arrow next" onClick={() => go(1)} aria-label="Próximo banner" data-testid="hero-next"><Icon.Right /></button>
-          <div className="slider-dots">
-            {banners.map((b, idx) => <button key={b.id || idx} className={idx === i ? 'on' : ''} onClick={() => setI(idx)} aria-label={`Banner ${idx + 1}`} aria-current={idx === i} />)}
-          </div>
-        </>
-      )}
     </div>
   );
 }

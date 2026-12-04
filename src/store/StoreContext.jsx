@@ -17,7 +17,7 @@ export function StoreProvider({ slug, children }) {
       })
       .catch((err) => {
         if (!alive) return;
-        setState({ status: err instanceof IntegrationPendingError ? 'pending' : 'error', error: err.message });
+        setState({ status: err?.code === 'store_paused' ? 'paused' : err instanceof IntegrationPendingError ? 'pending' : 'error', error: err.message });
       });
     return () => { alive = false; };
   }, [slug]);

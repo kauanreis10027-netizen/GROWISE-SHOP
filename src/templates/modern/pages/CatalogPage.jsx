@@ -36,6 +36,8 @@ export function CatalogPage({ categorySlug }) {
 
   const category = categorySlug ? store.categories.find((c) => c.slug === categorySlug) : null;
   const q = (search.get('q') || '').trim();
+  // página da marca (clique no logo da faixa de marcas): produtos com o nome da marca
+  const marca = (search.get('marca') || '').trim().slice(0, 40);
   const sort = search.get('ordem') || 'relevancia';
   const sizes = (search.get('tamanho') || '').split(',').filter(Boolean);
   const colors = (search.get('cor') || '').split(',').filter(Boolean);
@@ -52,9 +54,11 @@ export function CatalogPage({ categorySlug }) {
 
   const results = useMemo(() => {
     const term = slugify(q).replace(/-/g, ' ');
+    const brandTerm = slugify(marca).replace(/-/g, ' ');
     const avail = (p, pred) => p.variants.some((v) => v.stock !== 'out' && pred(v));
     let list = base.filter((p) => {
       if (term && !slugify(`${p.name} ${p.category?.name || ''} ${p.description}`).replace(/-/g, ' ').includes(term)) return false;
+      if (brandTerm && !` ${slugify(`${p.name} ${p.description || ''}`).replace(/-/g, ' ')} `.includes(` ${brandTerm}`)) return false;
       if (sizes.length && !avail(p, (v) => sizes.includes(v.size) && (!colors.length || colors.includes(slugify(v.color))))) return false;
       if (colors.length && !avail(p, (v) => colors.includes(slugify(v.color)))) return false;
       if (min && p.price < min) return false;
@@ -71,9 +75,9 @@ export function CatalogPage({ categorySlug }) {
     }[sort];
     list = [...list].sort((a, b) => ((a.stock === 'out') - (b.stock === 'out')) || (cmp ? cmp(a, b) : 0));
     return list;
-  }, [base, q, sizes.join(), colors.join(), min, max, sort]);
+  }, [base, q, marca, sizes.join(), colors.join(), min, max, sort]);
 
-  const title = category ? category.name : q ? `Resultados para “${q}”` : sort === 'promocoes' ? 'Ofertas' : 'Produtos';
+  const title = category ? category.name : marca ? marca : q ? `Resultados para “${q}”` : sort === 'promocoes' ? 'Ofertas' : 'Produtos';
   usePageMeta({ title: `${title} | ${store.store.name}`, description: `${title} na ${store.store.name}.` });
 
   if (categorySlug && !category) return <NotFoundPage message="Esta categoria não existe." />;
@@ -135,6 +139,7 @@ export function CatalogPage({ categorySlug }) {
 
   const active = [
     ...(q ? [[`Busca: ${q}`, { q: '' }]] : []),
+    ...(marca ? [[`Marca: ${marca}`, { marca: '' }]] : []),
     ...sizes.map((s) => [`Tamanho ${s}`, { tamanho: sizes.filter((x) => x !== s).join(',') }]),
     ...colors.map((c) => [allColors.find(([k]) => k === c)?.[1].name || c, { cor: colors.filter((x) => x !== c).join(',') }]),
     ...(min || max ? [[`Preço ${min || 0} – ${max || '∞'}`, { de: '', ate: '' }]] : []),

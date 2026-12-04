@@ -183,7 +183,10 @@ function Brands({ items }) {
       <div className="wrap brands" aria-label="Marcas">
         {items.map((b) => {
           const inner = <span className="brand-img"><img src={b.imageUrl} alt={b.name || 'Marca'} loading="lazy" /></span>;
-          return b.href ? <StoreLink key={b.id} href={b.href} className="brand" title={b.name}>{inner}</StoreLink> : <span key={b.id} className="brand" title={b.name}>{inner}</span>;
+          // clique na marca: a página com os produtos dela (ou o link que a loja escolheu)
+          const href = b.href || (b.name ? `produtos?marca=${encodeURIComponent(b.name)}` : '');
+          return href ? <StoreLink key={b.id} href={href} className="brand" title={b.name}>{inner}{b.name && <span className="brand-name">{b.name}</span>}</StoreLink>
+            : <span key={b.id} className="brand" title={b.name}>{inner}</span>;
         })}
       </div>
     </section>

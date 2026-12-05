@@ -2,9 +2,11 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from '../../../lib/router.jsx';
 import { useStore } from '../../../store/StoreContext.jsx';
 import { usePageMeta } from '../../../lib/seo.js';
+import { categoryImage } from '../../../data/categoryArtDark.js';
 import { ProductRail, ProductList } from '../components/ProductCard.jsx';
 import { ExampleChip, StoreLink } from '../components/ui.jsx';
 import { Icon, TRUST_ICONS } from '../components/Icons.jsx';
+import '../hero-cats.css';
 
 // ---------- Banner em vídeo (Etapa 4.2) ----------
 // Toca sozinho, sem som, em repetição e sem controles. Para não pesar a loja:
@@ -61,11 +63,37 @@ function useReveal() {
   });
 }
 
+// Proporção (largura ÷ altura) de cada banner, medida no navegador a partir da imagem real.
+// Serve para o banner ter a altura certa da imagem (sem faixas vazias nos lados).
+function useBannerRatios(banners) {
+  const [ratios, setRatios] = useState({});
+  const key = banners.map((b) => b.videoUrl ? `v:${b.videoW}x${b.videoH}` : b.imageUrl).join('|');
+  useEffect(() => {
+    let alive = true;
+    banners.forEach((b, idx) => {
+      if (b.videoUrl) {
+        if (b.videoW && b.videoH) setRatios((r) => ({ ...r, [idx]: b.videoW / b.videoH }));
+        return;
+      }
+      if (!b.imageUrl) return;
+      const img = new Image();
+      img.onload = () => { if (alive && img.naturalWidth && img.naturalHeight) setRatios((r) => ({ ...r, [idx]: img.naturalWidth / img.naturalHeight })); };
+      img.src = b.imageUrl;
+    });
+    return () => { alive = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return ratios;
+}
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
 // ---------- Carrossel principal (automático + manual) + banner lateral ----------
-function BannerSlider({ banners }) {
+function BannerSlider({ banners, full }) {
   const [i, setI] = useState(0);
   const n = banners.length;
   const touch = useRef(null);
+  const ratios = useBannerRatios(banners);
+  // altura do banner = proporção do 1º banner (limitada: nem fino demais, nem alto demais)
+  const frame = full && ratios[0] ? clamp(ratios[0], 2, 4.2) : 0;
   useEffect(() => {
     if (n < 2) return undefined;
     // troca sozinha a cada 10 s, sem setas nem bolinhas (no celular ainda dá para arrastar com o dedo)
@@ -73,24 +101,30 @@ function BannerSlider({ banners }) {
     return () => clearTimeout(t);
   }, [n, i, banners]);
   const go = (d) => setI((x) => (x + d + n) % n);
+  // imagem quase com a mesma proporção do banner: preenche tudo (sem fundo desfocado nos lados)
+  const fits = (idx) => {
+    const r = ratios[idx];
+    const f = frame || (full ? 3 : 641 / 437);
+    return !!r && Math.abs(r / f - 1) <= 0.18;
+  };
   return (
-    <div className="slider" data-testid="hero"
+    <div className="slider" data-testid="hero" style={frame ? { '--hero-r': frame } : undefined}
       onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
       onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? 0); if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
       <div className="slider-track" style={{ transform: `translateX(-${i * 100}%)` }}>
         {banners.map((b, idx) => (
           <StoreLink key={b.id || idx} href={b.href} className={`slide${(b.videoUrl ? b.mobileVideoUrl : b.mobileImageUrl) ? '' : ' no-mobile'}`} aria-hidden={idx !== i} tabIndex={idx === i ? 0 : -1} data-testid="hero-slide">
             {b.videoUrl ? <BannerVideo b={b} active={idx === i} eager={idx === 0} /> : (
-              // qualquer resolução: a imagem aparece inteira (sem cortar) e o espaço que sobrar
-              // é preenchido com a própria imagem desfocada por trás
-              <span className="slide-fit">
+              // qualquer resolução: se a proporção bate com o banner, a imagem preenche tudo;
+              // se for bem diferente, aparece inteira e o espaço que sobra leva a própria imagem desfocada por trás
+              <span className={`slide-fit${fits(idx) ? ' is-cover' : ''}`}>
                 <picture className="slide-fit-bg" aria-hidden="true">
                   {b.mobileImageUrl && <source media="(max-width: 767px)" srcSet={b.mobileImageUrl} />}
                   <img src={b.imageUrl} alt="" loading={idx === 0 ? 'eager' : 'lazy'} />
                 </picture>
                 <picture className="slide-fit-main">
                   {b.mobileImageUrl && <source media="(max-width: 767px)" srcSet={b.mobileImageUrl} />}
-                  <img src={b.imageUrl} alt={b.alt || ''} loading={idx === 0 ? 'eager' : 'lazy'} />
+                  <img src={b.imageUrl} alt={b.alt || ''} loading={idx === 0 ? 'eager' : 'lazy'} decoding="async" />
                 </picture>
               </span>
             )}
@@ -111,19 +145,22 @@ function BannerSlider({ banners }) {
 
 function Banners({ banners, side }) {
   if (!banners.length && !side) return null;
+  // sem banner lateral: o banner principal vai de ponta a ponta da tela
+  const full = banners.length > 0 && !side;
+  const grid = (
+    <div className={`banners-grid${side && banners.length ? '' : ' single'}`}>
+      {banners.length > 0 && <BannerSlider banners={banners} full={full} />}
+      {side && (
+        <StoreLink href={side.href} className="side-banner" data-testid="side-banner">
+          <img src={side.imageUrl} alt={side.alt || ''} />
+          {side.example && <ExampleChip edit={side.example.edit}>Exemplo · {side.example.label}</ExampleChip>}
+        </StoreLink>
+      )}
+    </div>
+  );
   return (
-    <section className="banners">
-      <div className="wrap">
-        <div className={`banners-grid${side && banners.length ? '' : ' single'}`}>
-          {banners.length > 0 && <BannerSlider banners={banners} />}
-          {side && (
-            <StoreLink href={side.href} className="side-banner" data-testid="side-banner">
-              <img src={side.imageUrl} alt={side.alt || ''} />
-              {side.example && <ExampleChip edit={side.example.edit}>Exemplo · {side.example.label}</ExampleChip>}
-            </StoreLink>
-          )}
-        </div>
-      </div>
+    <section className={`banners${full ? ' full' : ''}`}>
+      {full ? grid : <div className="wrap">{grid}</div>}
     </section>
   );
 }
@@ -138,12 +175,15 @@ function CategoryCircles({ items }) {
         <div className="cats">
           <h2 className="cats-title">Categorias{items.some((c) => c.demo) && <><br /><ExampleChip edit="categorias" className="inline">Exemplos · crie as suas</ExampleChip></>}</h2>
           <div className="cats-list">
-            {items.map((c) => (
-              <Link key={c.slug} to={store.path(`categoria/${c.slug}`)} className="cat">
-                <span className="cat-img">{c.imageUrl && <img src={c.imageUrl} alt="" loading="lazy" />}</span>
-                <span className="cat-name">{c.name.split('/').map((part, i) => <span key={i}>{i > 0 && <>/<wbr /></>}{part}</span>)}</span>
-              </Link>
-            ))}
+            {items.map((c) => {
+              const img = categoryImage(c);
+              return (
+                <Link key={c.slug} to={store.path(`categoria/${c.slug}`)} className="cat">
+                  <span className="cat-img">{img && <img src={img} alt="" loading="lazy" />}</span>
+                  <span className="cat-name">{c.name.split('/').map((part, i) => <span key={i}>{i > 0 && <>/<wbr /></>}{part}</span>)}</span>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </div>

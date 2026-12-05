@@ -1,0 +1,19 @@
+/* ---------- Banner principal de ponta a ponta (sem laterais vazias) ---------- */
+/* Quando não há banner lateral, o banner ocupa a largura toda da tela e a altura segue
+   a proporção da própria imagem (medida no navegador), então não sobra faixa nos lados. */
+.banners.full { padding: 0; }
+.banners.full .banners-grid .slider { border-radius: 0; box-shadow: none; background: #000; }
+@media (min-width: 768px) {
+  .banners.full .banners-grid .slide-fit,
+  .banners.full .banners-grid .slide-video { aspect-ratio: var(--hero-r, 3); max-height: 82vh; }
+}
+/* imagem com a mesma proporção do banner: preenche tudo, sem fundo desfocado */
+.slider .slide-fit.is-cover .slide-fit-bg { display: none; }
+.slider .slide-fit.is-cover .slide-fit-main img { object-fit: cover; }
+/* imagem com proporção bem diferente: aparece inteira; o fundo desfocado fica escuro e discreto */
+.slider .slide-fit-bg img { filter: blur(34px) brightness(.45) saturate(1.1); }
+
+/* ---------- Categorias: círculos pretos ---------- */
+.cats .cat-img { background: #000; border: 2px solid #000; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+.cats .cat-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cats .cat:hover .cat-img { box-shadow: 0 0 0 2px #000, 0 8px 18px rgba(0,0,0,.25); }

@@ -132,9 +132,15 @@ export function mapStore(raw) {
     trust: list(c.benefits).filter((b) => on(b) && str(b.title)).map((b) => ({ icon: str(b.icon) || 'check', title: str(b.title), text: str(b.text) })).slice(0, 8),
     // selos do rodapé conforme o que a loja tem ligado de verdade
     payments: {
-      methods: caps.card ? ['pix', 'visa', 'mastercard', 'elo', 'amex', 'hipercard'] : caps.pix ? ['pix'] : [],
+      // forma de receber: "online" (Mercado Pago conectado) ou "whatsapp" (pedido enviado à loja pelo WhatsApp; a loja combina o pagamento)
+      mode: (caps.pix || caps.card) && c.payments?.mode !== 'whatsapp' ? 'online' : 'whatsapp',
+      pixKey: str(c.payments?.pixKey).slice(0, 140),
+      pixHolder: str(c.payments?.pixHolder).slice(0, 80),
+      methods: (caps.pix || caps.card) && c.payments?.mode !== 'whatsapp'
+        ? (caps.card ? ['pix', 'visa', 'mastercard', 'elo', 'amex', 'hipercard'] : ['pix'])
+        : str(c.payments?.pixKey) ? ['pix'] : [],
       // desconto no Pix: só aparece quando a loja tem Pix e o desconto está liberado (o servidor cobra esse valor no Pix)
-      pixDiscountPercent: caps.pix && caps.pix_discount ? Math.min(30, Math.max(0, Number(c.payments?.pixDiscountPercent) || 0)) : 0,
+      pixDiscountPercent: caps.pix && caps.pix_discount && c.payments?.mode !== 'whatsapp' ? Math.min(30, Math.max(0, Number(c.payments?.pixDiscountPercent) || 0)) : 0,
     },
     shipping: { carriers: caps.me_shipping ? ['Correios', 'Transportadoras'] : c.shipping?.table ? ['Entrega da loja'] : [] },
     shippingTable: c.shipping?.table && typeof c.shipping.table === 'object' ? c.shipping.table : null,

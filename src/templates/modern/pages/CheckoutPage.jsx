@@ -205,7 +205,8 @@ export function CheckoutPage() {
     </label>
   );
   const pickup = s.contact?.address;
-  const online = !!(s.capabilities?.pix || s.capabilities?.card);
+  const online = !!(s.capabilities?.pix || s.capabilities?.card) && s.payments?.mode !== 'whatsapp';
+  const waOrder = !online && !!s.contact?.whatsapp;   // pedido pelo WhatsApp: a loja combina o pagamento
   const tableMethods = shippingMethods(s.shippingTable);
   const methods = { ...tableMethods, delivery: meOn || tableMethods.delivery };
   const meOpt = me.list?.find((o) => o.id === meSel);
@@ -298,11 +299,17 @@ export function CheckoutPage() {
 
           <section className="co-box">
             <h2><b>3</b> Pagamento</h2>
-            <div className="co-pay" data-testid="checkout-payment">
-              <strong>Pix ou cartão, pelo Mercado Pago</strong>
-              {online
-                ? <span>Depois de fazer o pedido, você paga com <b>Pix</b> (QR Code ou copia e cola, direto nesta página) ou <b>cartão em até 12x</b> pelo Mercado Pago. A confirmação é automática.</span>
-                : <span>O pagamento online desta loja está em ativação. Ao fazer o pedido, seus produtos ficam <b>reservados por 72 horas</b> e o pagamento aparece no acompanhamento do pedido.</span>}
+            <div className="co-pay" data-testid="checkout-payment" data-mode={online ? 'online' : 'whatsapp'}>
+              {online ? <>
+                <strong>Pix ou cartão, pelo Mercado Pago</strong>
+                <span>Depois de fazer o pedido, você paga com <b>Pix</b> (QR Code ou copia e cola, direto nesta página) ou <b>cartão em até 12x</b> pelo Mercado Pago. A confirmação é automática.</span>
+              </> : waOrder ? <>
+                <strong>Pagamento combinado com a loja pelo WhatsApp</strong>
+                <span>Depois de fazer o pedido, é só tocar em <b>Enviar pedido pelo WhatsApp</b>: a loja recebe a lista dos produtos e passa o <b>Pix</b> para pagamento. Seus produtos ficam <b>reservados por 72 horas</b>.</span>
+              </> : <>
+                <strong>Pagamento combinado com a loja</strong>
+                <span>Ao fazer o pedido, seus produtos ficam <b>reservados por 72 horas</b> e a loja entra em contato para combinar o pagamento.</span>
+              </>}
             </div>
           </section>
         </div>

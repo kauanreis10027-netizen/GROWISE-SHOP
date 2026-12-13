@@ -29,6 +29,7 @@ export function OrderPage({ token }) {
   const [payErr, setPayErr] = useState(null);
   const [pix, setPix] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [keyCopied, setKeyCopied] = useState(false);
   async function genPix() {
     setPaying(true); setPayErr(null); setCardOpen(false); setCardMsg(null);
     try { setPix(await store.source.pixOrder(store.slug, token)); } catch (e) { setPayErr(e.message || 'Não foi possível gerar o Pix.'); }
@@ -105,6 +106,26 @@ export function OrderPage({ token }) {
   const deadline = o.status === 'novo' && o.reserved_until ? when(o.reserved_until) : null;
   // pago: o cliente avisa a loja pelo WhatsApp com um toque (o pagamento já foi confirmado pelo servidor; isto só agiliza o envio)
   const pageUrl = typeof window !== 'undefined' ? window.location.href.split('?')[0] : '';
+  // pedido pelo WhatsApp (loja sem pagamento online): o cliente manda o pedido pronto para a loja e paga no Pix dela.
+  // A venda só é registrada quando a LOJA confirma o pagamento no painel (nunca por esta página).
+  const payCfg = s.payments || {};
+  const waMode = o.status === 'novo' && !o.can_pay && !!s.contact?.whatsapp;
+  const itemLine = (i) => {
+    const v = [i.size && `Tam. ${String(i.size).toUpperCase()}`, i.color && String(i.color).charAt(0).toUpperCase() + String(i.color).slice(1)].filter(Boolean);
+    return `• ${i.qty}x ${i.name}${v.length ? ` (${v.join(' · ')})` : ''}: ${formatPrice(i.qty * Number(i.unit_price))}`;
+  };
+  const orderWa = waMode ? whatsappLink(s.contact?.whatsapp, [
+    `Olá! Fiz um pedido na loja virtual da ${s.name}.`,
+    '',
+    `*Pedido nº ${o.number}*`,
+    ...(o.items || []).map(itemLine),
+    `Frete: ${o.delivery_method === 'retirada' ? 'retirada na loja' : Number(o.shipping_total) > 0 ? formatPrice(Number(o.shipping_total)) : 'grátis'}${o.delivery_method !== 'retirada' && o.city ? ` (${[o.city, o.uf].filter(Boolean).join('/')})` : ''}`,
+    `*Total: ${formatPrice(Number(o.total))}*`,
+    '',
+    payCfg.pixKey ? 'Vou pagar pelo Pix e já te mando o comprovante.' : 'Pode me passar o Pix para pagamento?',
+    `Acompanhar o pedido: ${pageUrl}`,
+  ].join('\n')) : null;
+  function copyKey() { navigator.clipboard?.writeText(payCfg.pixKey).then(() => { setKeyCopied(true); setTimeout(() => setKeyCopied(false), 2500); }).catch(() => {}); }
   const confirmWa = o.status === 'pago' ? whatsappLink(s.contact?.whatsapp,
     `Olá! Acabei de comprar na ${s.name}: pedido nº ${o.number}, pagamento aprovado (${formatPrice(Number(o.total))}).${o.delivery_method === 'retirada' ? ' Vou retirar na loja.' : ''} Acompanhar: ${pageUrl}`) : null;
 
@@ -115,7 +136,7 @@ export function OrderPage({ token }) {
           <span className="ok"><Icon.Check /></span>
           <div>
             <h1>Pedido nº {o.number} recebido!</h1>
-            <p>Obrigado, {o.first_name}! {o.can_pay ? 'Falta só pagar: use o Pix (QR Code) ou o cartão logo abaixo.' : 'Seus produtos estão reservados.'} Este pedido também fica em “Minha conta”, onde você acompanha cada etapa.</p>
+            <p>Obrigado, {o.first_name}! {o.can_pay ? 'Falta só pagar: use o Pix (QR Code) ou o cartão logo abaixo.' : waMode ? 'Seus produtos estão reservados. Falta só enviar o pedido para a loja pelo WhatsApp, no botão abaixo.' : 'Seus produtos estão reservados.'} Este pedido também fica em “Minha conta”, onde você acompanha cada etapa.</p>
           </div>
         </div>
       )}
@@ -168,6 +189,21 @@ export function OrderPage({ token }) {
               {payErr && <div className="notice error">{payErr}</div>}
             </div>
           )}
+          {waMode && (
+            <div className="order-pay order-wa" data-testid="order-wa">
+              <strong className="order-pay-t">Pagar {formatPrice(Number(o.total))}</strong>
+              <p className="order-wa-txt">Envie o pedido para a loja pelo WhatsApp e combine o pagamento{payCfg.pixKey ? ' no Pix abaixo' : ' (Pix)'}. O pedido é confirmado quando a loja recebe o pagamento.</p>
+              <a className="btn block co-submit order-wa-btn" href={orderWa} target="_blank" rel="noopener noreferrer" data-testid="order-send-wa"><Icon.WhatsApp /> Enviar pedido pelo WhatsApp</a>
+              {payCfg.pixKey && (
+                <div className="order-pixkey" data-testid="order-pixkey">
+                  <span>Chave Pix da loja{payCfg.pixHolder ? <> · <b>{payCfg.pixHolder}</b></> : null}</span>
+                  <input className="pix-code" readOnly value={payCfg.pixKey} onFocus={(e) => e.target.select()} aria-label="Chave Pix da loja" />
+                  <button type="button" className="btn outline block" onClick={copyKey} data-testid="order-pixkey-copy">{keyCopied ? 'Chave copiada ✓' : 'Copiar chave Pix'}</button>
+                  <small>Depois de pagar, envie o comprovante no WhatsApp da loja.</small>
+                </div>
+              )}
+            </div>
+          )}
           {confirmWa && (
             <div className="order-paid" data-testid="order-paid">
               <strong>Pagamento aprovado!</strong>
@@ -186,7 +222,7 @@ export function OrderPage({ token }) {
             </div>
           )}
           <p className="order-note">{o.delivery_method === 'retirada' ? 'Retirada na loja' : `${o.shipping_label || 'Entrega'} em ${[o.city, o.uf].filter(Boolean).join(' - ')}`}{o.shipping_days ? ` · prazo: ${o.shipping_days}` : ''}.</p>
-          {help && !confirmWa && <a className="btn outline block" href={help} target="_blank" rel="noopener noreferrer" data-testid="order-help"><Icon.WhatsApp /> Suporte pelo WhatsApp</a>}
+          {help && !confirmWa && !waMode && <a className="btn outline block" href={help} target="_blank" rel="noopener noreferrer" data-testid="order-help"><Icon.WhatsApp /> Suporte pelo WhatsApp</a>}
         </section>
 
         <section className="co-box co-summary">

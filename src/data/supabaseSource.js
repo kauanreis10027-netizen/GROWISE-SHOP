@@ -142,7 +142,8 @@ export function mapStore(raw) {
       // desconto no Pix: só aparece quando a loja tem Pix e o desconto está liberado (o servidor cobra esse valor no Pix)
       pixDiscountPercent: caps.pix && caps.pix_discount && c.payments?.mode !== 'whatsapp' ? Math.min(30, Math.max(0, Number(c.payments?.pixDiscountPercent) || 0)) : 0,
     },
-    shipping: { carriers: caps.me_shipping ? ['Correios', 'Transportadoras'] : c.shipping?.table ? ['Entrega da loja'] : [] },
+    // "só retirada" (escolhido no painel): sem entrega em casa; o selo do rodapé mostra a retirada
+    shipping: { mode: c.shipping?.mode === 'retirada' ? 'retirada' : 'envio', carriers: c.shipping?.mode === 'retirada' ? ['Retirada na loja'] : caps.me_shipping ? ['Correios', 'Transportadoras'] : c.shipping?.table ? ['Entrega da loja'] : [] },
     shippingTable: c.shipping?.table && typeof c.shipping.table === 'object' ? c.shipping.table : null,
     newsletter: { enabled: caps.newsletter === true },
     texts: { shipping: str(c.shipping?.text), footer: str(c.seo?.description) },

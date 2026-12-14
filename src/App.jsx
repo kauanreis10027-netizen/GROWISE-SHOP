@@ -5,6 +5,8 @@ import { AccountProvider } from './account/AccountContext.jsx';
 import { getTemplate } from './templates/index.js';
 import { PlatformHome } from './pages/PlatformHome.jsx';
 import { PreviewApp } from './preview/PreviewApp.jsx';
+import { useEffect } from 'react';
+import { trackVisit } from './lib/track.js';
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 
@@ -42,7 +44,14 @@ function StorefrontGate() {
     );
   }
   const Template = getTemplate(store.store.template).Component;
-  return <CartProvider><AccountProvider><Template /></AccountProvider></CartProvider>;
+  return <><VisitTracker /><CartProvider><AccountProvider><Template /></AccountProvider></CartProvider></>;
+}
+
+// desempenho da loja (aba no CONTROL): uma visita por página aberta, só com a loja carregada
+function VisitTracker() {
+  const { path, segments } = useRouter();
+  useEffect(() => { const t = setTimeout(() => trackVisit(segments), 400); return () => clearTimeout(t); }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 function Root() {
